@@ -86,7 +86,7 @@ export default function Home() {
             <div className="guide">
               Enter one workload for each model and usage pattern. Use monthly request totals
               and average token counts from your provider. You can edit multiple workloads
-              here. Calculations are coming soon. Drafts save locally in this browser when storage is available.
+              here. Calculate your monthly baseline at standard rates. Drafts save locally in this browser when storage is available.
             </div>
           </details>
         </div>
@@ -95,7 +95,7 @@ export default function Home() {
         <div className="hero">
           <Wave />
           <h1 className="relative text-3xl font-semibold tracking-[-0.045em] sm:text-[40px]">LLM cost optimizer</h1>
-          <p className="relative mt-2 text-slate-600">Describe your API usage to explore where you could save.</p>
+          <p className="relative mt-2 text-slate-600">Estimate your monthly API costs at standard rates.</p>
         </div>
         <Estimator options={options} />
       </main>

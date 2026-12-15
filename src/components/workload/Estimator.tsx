@@ -7,6 +7,9 @@ import { useWorkloadDraft } from "@/hooks/useWorkloadDraft";
 import { WorkloadRow } from "./WorkloadRow";
 import { Icon } from "@/components/ui/Icon";
 
+import { calculateBaseline, type Baseline } from "@/domain/cost/baseline";
+import { BaselineResults } from "./BaselineResults";
+
 const fieldNames: Record<keyof WorkloadDraft, string> = {
   id: "ID", name: "Name", provider: "Provider", model: "Model",
   allowAlternative: "Provider opt-in", monthlyRequests: "Monthly requests",
@@ -17,6 +20,30 @@ const fieldNames: Record<keyof WorkloadDraft, string> = {
 export function Estimator({ options }: { options: ModelOption[] }) {
   const { rows, add, edit, remove, status, warning, reset, retry, replace } = useWorkloadDraft(options);
   const [review, setReview] = useState(false);
+  type Outcome = { rows: typeof rows } & ({ report: Baseline } | { error: string });
+  const [estimate, setEstimate] = useState<Outcome | null>(null);
+  // Draft edits and resets replace the array. Discard the obsolete outcome
+  // during render so reverting an edit cannot resurrect a previous estimate.
+  if (estimate && estimate.rows !== rows) setEstimate(null);
+
+  useLayoutEffect(() => {
+    if (estimate && estimate.rows === rows)
+      document.getElementById("report" in estimate ? "baseline" : "calculation-error")?.focus();
+  }, [estimate, rows]);
+
+  function calculate() {
+    try {
+      // Read UTC at click time. Future server reports must establish or
+      // validate their own date independently of the browser clock.
+      const date = new Date().toISOString().slice(0, 10);
+      const report = calculateBaseline(rows, date);
+      setEstimate(report.status === "invalid" ? { rows, error: report.message } : { rows, report });
+    } catch (error) {
+      if (process.env.NODE_ENV === "development") console.error("Baseline calculation failed", error);
+      setEstimate({ rows, error: "Calculation failed. Your inputs are unchanged. Retry Calculate baseline cost." });
+    }
+  }
+
   const summary = useRef<HTMLDivElement>(null);
   const previous = useRef(rows);
   const initialized = useRef(false);
@@ -40,6 +67,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   function clear() {
     if (!window.confirm("Clear all TokenWise workloads in this browser, including unsaved edits?")) return;
     if (!reset()) return;
+    setEstimate(null);
     setReview(false);
     document.getElementById("review")?.focus();
   }
@@ -89,7 +117,10 @@ export function Estimator({ options }: { options: ModelOption[] }) {
           {status === "paused" ? <>
             {" "}Autosave is paused. Replacing the saved draft will discard its previous contents.
             <button type="button" onClick={() => {
-              if (window.confirm("Replace the saved TokenWise draft with the workloads shown here?")) replace();
+              if (window.confirm("Replace the saved TokenWise draft with the workloads shown here?")) {
+                setEstimate(null);
+                replace();
+              }
             }}>Replace saved draft</button>
           </> : <button type="button" onClick={retry}>Retry saving</button>}
         </div>}
@@ -112,13 +143,15 @@ export function Estimator({ options }: { options: ModelOption[] }) {
           </button>
           <button className="check" id="review" type="submit">Check inputs</button>
           <div className="flex flex-col items-center gap-2 sm:items-end">
-            <button type="button" className="calculate" disabled aria-describedby="engine-note">
-              Calculate savings <Icon name="arrow" />
+            <button type="button" className="calculate enabled:bg-violet-700! enabled:text-white! enabled:hover:bg-violet-800!" onClick={calculate} disabled={!ready || !result.success} aria-describedby="engine-note">
+              Calculate baseline cost <Icon name="arrow" />
             </button>
-            <p className="hint" id="engine-note">Coming soon with the cost engine</p>
+            <p className="hint" id="engine-note">{result.success ? "Standard rates without discounts" : "Complete all workloads to calculate"}</p>
           </div>
         </div>
       </fieldset>
+      {estimate?.rows === rows && ("report" in estimate ? <BaselineResults report={estimate.report} /> :
+        <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{estimate.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
     </form>
   );
