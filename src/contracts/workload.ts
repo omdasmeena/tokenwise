@@ -1,11 +1,16 @@
 import type { ModelId } from "@/domain/catalog/models";
 import type { Provider, Quality, Task } from "@/domain/catalog/types";
 
+export const maxWorkloads = 20;
+export const qualities = [
+  "Must stay frontier", "Good enough is fine", "Cheapest that works",
+] as const satisfies readonly Quality[];
+
 // Keep incomplete edits (including cleared numeric inputs) until validation.
 export type WorkloadDraft = {
   id: string;
   name: string;
-  provider: Provider;
+  provider: Provider | "";
   model: ModelId | "";
   allowAlternative: boolean;
   monthlyRequests: string;
@@ -24,3 +29,13 @@ export type ModelOption = {
   alternative: boolean;
   warnings: string[];
 };
+
+// Positive decimal suffixes keep generated heading and field anchors unambiguous.
+export function isWorkloadId(value: unknown): value is string {
+  return typeof value === "string" && /^workload-[1-9]\d{0,14}$/.test(value);
+}
+
+export function isPercentage(value: unknown): boolean {
+  return (typeof value === "string" || typeof value === "number") &&
+    /^(?:\d+(?:\.\d)?|\.\d)$/.test(String(value)) && Number(value) <= 100;
+}

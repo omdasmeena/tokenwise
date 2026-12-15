@@ -86,7 +86,7 @@ export default function Home() {
             <div className="guide">
               Enter one workload for each model and usage pattern. Use monthly request totals
               and average token counts from your provider. You can edit multiple workloads
-              here. Calculations are coming soon. Reloading clears your entries.
+              here. Calculations are coming soon. Drafts save locally in this browser when storage is available.
             </div>
           </details>
         </div>

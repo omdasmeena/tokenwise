@@ -1,10 +1,14 @@
-import type { ModelOption } from "@/contracts/workload";
+import { useState } from "react";
+import type { FieldErrors } from "@/contracts/workloadSchema";
+import { isPercentage, qualities, type ModelOption, type WorkloadDraft as DraftRow } from "@/contracts/workload";
 import { tasks } from "@/domain/catalog/types";
-import { qualities, type DraftRow, type Edit } from "@/hooks/useWorkloadDraft";
+import type { Edit } from "@/hooks/useWorkloadDraft";
 import { Icon } from "@/components/ui/Icon";
 
 type Props = {
   row: DraftRow;
+  errors: FieldErrors;
+  review: boolean;
   number: number;
   options: ModelOption[];
   edit: Edit;
@@ -14,35 +18,42 @@ type Props = {
 // Both controls use tenths of a percentage point. Do not round partial edits.
 const percentageStep = 0.1;
 
-function Percentage({ row, title, field, label, hint, edit }: Pick<Props, "row" | "edit"> & {
+function Percentage({ row, title, field, label, hint, edit, error, touch }: Pick<Props, "row" | "edit"> & {
+  error?: string; touch: () => void;
   title: string; field: "repeatedPrefix" | "batchEligible"; label: string; hint: string;
 }) {
   const id = row.id + "-" + field;
   const value = row[field];
-  const valid = /^(?:\d+(?:\.\d?)?|\.\d)$/.test(value) && Number(value) <= 100;
+  const valid = isPercentage(value);
   const progress = valid ? Number(value) : 0;
-  const error = value !== "" && !valid;
   const description = id + "-hint" + (error ? " " + id + "-error" : "");
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id}>{label}</label>
         <div className="percent">
-          <input id={id} type="number" inputMode="decimal" min="0" max="100" step={percentageStep}
-            aria-describedby={description} aria-invalid={error} value={value}
-            onBlur={() => { if (value === "") edit(field, "0"); }}
+          <input id={id} type="text" inputMode="decimal" required
+            aria-describedby={description} aria-invalid={!!error} value={value}
+            onBlur={touch}
             onChange={event => edit(field, event.target.value)} />
           <span aria-hidden="true">%</span>
         </div>
       </div>
       <input type="range" min="0" max="100" step={percentageStep}
-        aria-label={title + " " + label + " percentage"} disabled={!valid}
-        aria-valuetext={valid ? progress + "%" : "Enter a valid percentage"}
+        aria-label={title + " " + label + " percentage"}
+        aria-valuetext={valid ? progress + "%" : "No valid percentage. Adjust the slider to replace the entry."}
         aria-describedby={description} value={progress}
         style={{ "--progress": progress + "%" } as React.CSSProperties}
+        onKeyDown={event => {
+          if (!valid && (event.key === "Home" || event.key === "ArrowLeft" || event.key === "ArrowDown"))
+            edit(field, "0");
+        }}
+        onPointerUp={event => {
+          if (!valid) edit(field, event.currentTarget.value);
+        }}
         onChange={event => edit(field, event.target.value)} />
       {error && <p className="text-sm text-red-800" id={id + "-error"}>
-        Enter 0 to 100 with at most one decimal place.
+        {error}
       </p>}
       <p className="hint" id={id + "-hint"}>{hint}</p>
     </div>
@@ -55,7 +66,27 @@ const volumes = [
   ["outputTokens", "Avg. output tokens", "500"],
 ] as const;
 
-export function WorkloadRow({ row, number, options, edit, remove }: Props) {
+export function WorkloadRow({ row, number, options, edit, remove, errors, review }: Props) {
+  const [touched, setTouched] = useState<Partial<Record<keyof DraftRow, boolean>>>({});
+  function touch(key: keyof DraftRow) {
+    setTouched(current => ({ ...current, [key]: true }));
+  }
+  function message(key: keyof DraftRow) {
+    return review || touched[key] ? errors[key] : undefined;
+  }
+  function control(key: keyof DraftRow) {
+    const id = row.id + "-" + key;
+    return {
+      id, onBlur: () => touch(key), "aria-invalid": !!message(key),
+      "aria-describedby": message(key) ? id + "-error" : undefined,
+    };
+  }
+  function errorFor(key: keyof DraftRow) {
+    return message(key) && <span id={row.id + "-" + key + "-error"} className="field-error">
+      {message(key)}
+    </span>;
+  }
+
   const available = options.filter(o => row.allowAlternative || !o.alternative);
   const providers = [...new Set(available.map(o => o.provider))];
   const choices = available.filter(o => o.provider === row.provider);
@@ -92,7 +123,7 @@ export function WorkloadRow({ row, number, options, edit, remove }: Props) {
       <label className="field">
         {label}
         <span className="picker">
-          <select value={row[field]} required disabled={!items.length}
+          <select {...control(field)} value={row[field]} required disabled={!items.length}
             onChange={event => changeSelection(field, event.target.value)}>
             {field === "provider" && !row.provider && <option disabled value="">Select a provider</option>}
             {field === "model" && <option value="">Select a model</option>}
@@ -102,6 +133,7 @@ export function WorkloadRow({ row, number, options, edit, remove }: Props) {
           </select>
           <Icon name="down" size={16} />
         </span>
+        {errorFor(field)}
       </label>
     );
   }
@@ -120,17 +152,19 @@ export function WorkloadRow({ row, number, options, edit, remove }: Props) {
       <div className="fields md:grid-cols-3">
         <label className="field">
           <span>Workload name <span className="muted">(optional)</span></span>
-          <input id={row.id + "-name"} type="text" maxLength={100} placeholder="e.g. Support chatbot"
+          <input {...control("name")} type="text" maxLength={100} placeholder="e.g. Support chatbot"
             value={row.name} onChange={event => edit("name", event.target.value)} />
+          {errorFor("name")}
         </label>
         {select("provider", "Provider", providers)}
         {select("model", "Model", choices)}
       </div>
       {options.some(o => o.alternative) && <label className="opt-in">
-        <input type="checkbox" checked={row.allowAlternative}
+        <input {...control("allowAlternative")} type="checkbox" checked={row.allowAlternative}
           onChange={event => edit("allowAlternative", event.target.checked)} />
         Include Together AI as an alternative provider
       </label>}
+      {errorFor("allowAlternative")}
       <div role="status">
         {!providers.length && <p className="warning">No production providers are available.</p>}
         {!!selected?.warnings.length && (
@@ -143,9 +177,9 @@ export function WorkloadRow({ row, number, options, edit, remove }: Props) {
         {volumes.map(([key, label, example]) => (
           <label className="field" key={key}>
             <span>{label} {key !== "monthlyRequests" && <span className="muted">/ request</span>}</span>
-            <input type="number" inputMode="numeric" min={key === "monthlyRequests" ? 1 : 0}
-              max={Number.MAX_SAFE_INTEGER} step={1} required placeholder={"e.g. " + example}
+            <input {...control(key)} type="text" inputMode="numeric" required placeholder={"e.g. " + example}
               value={row[key]} onChange={event => edit(key, event.target.value)} />
+            {errorFor(key)}
           </label>
         ))}
       </div>
@@ -154,9 +188,11 @@ export function WorkloadRow({ row, number, options, edit, remove }: Props) {
         {select("quality", "Quality requirement", qualities)}
       </div>
       <div className="tuning">
-        <Percentage title={title} row={row} edit={edit} field="repeatedPrefix" label="Repeated prefix"
+        <Percentage title={title} row={row} edit={edit} field="repeatedPrefix"
+          error={message("repeatedPrefix")} touch={() => touch("repeatedPrefix")} label="Repeated prefix"
           hint="Share of input tokens repeated at the start of prompts. Repetition doesn’t guarantee cache hits." />
-        <Percentage title={title} row={row} edit={edit} field="batchEligible" label="Batch-eligible requests"
+        <Percentage title={title} row={row} edit={edit} field="batchEligible"
+          error={message("batchEligible")} touch={() => touch("batchEligible")} label="Batch-eligible requests"
           hint="Share of requests that can run asynchronously and wait for a response." />
       </div>
     </section>

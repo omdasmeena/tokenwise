@@ -201,3 +201,59 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance:
 @media (min-width: 960px) and (forced-colors: none) {
   .wave { display: block; width: 45%; position: absolute; top: 12px; right: 0; }
 }
+
+
+.draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--secondary);
+  margin-bottom: 12px;
+}
+.draft-bar button, .check { color: var(--accent); font-weight: 550; cursor: pointer; }
+.draft-bar button { min-height: 36px; }
+.draft-bar button:hover, .check:hover { text-decoration: underline; }
+.review {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  font-size: 14px;
+}
+.review a { display: block; color: #942339; text-decoration: underline; margin-top: 6px; }
+.field-error { color: #942339; font-size: 13px; font-weight: 450; }
+.card [aria-invalid=true] { border-color: #b32943; }
+.card input, .card select { scroll-margin-block: 5rem; }
+.actions { flex-wrap: wrap; }
+@media (min-width: 640px) {
+  .actions .check { margin-left: auto; padding-inline: 8px; }
+}
+
+
+.card select:disabled, .actions button:disabled {
+  cursor: not-allowed;
+  background-color: #e9e8f4;
+  color: #55556a;
+}
+.review, .field-error, .warning, .draft-bar { overflow-wrap: anywhere; }
+.warning button {
+  display: block;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.review a { padding-block: 6px; scroll-margin-block: 12px; }
+@media (max-width: 640px) {
+  .review a { display: flex; align-items: center; min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .review, .warning { border: 1px solid CanvasText; }
+  .field-error { font-weight: bold; }
+  .card [aria-invalid=true] { border: 3px double CanvasText; }
+  .review a { color: LinkText; }
+  .card select:disabled, .actions button:disabled { color: GrayText; }
+}
