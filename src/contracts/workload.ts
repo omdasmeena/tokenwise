@@ -22,6 +22,12 @@ export type WorkloadDraft = {
   batchEligible: string;
 };
 
+// AI review may lack enum selections that manual drafts always initialize.
+export type EditableWorkload = Omit<WorkloadDraft, "task" | "quality"> & {
+  task: Task | "";
+  quality: Quality | "";
+};
+
 export type ModelOption = {
   id: ModelId;
   provider: Provider;

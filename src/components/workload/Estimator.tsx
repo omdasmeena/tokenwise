@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { maxWorkloads, type ModelOption, type WorkloadDraft } from "@/contracts/workload";
 import { validateWorkloads } from "@/contracts/workloadSchema";
 import { useWorkloadDraft } from "@/hooks/useWorkloadDraft";
+import { Intake } from "./Intake";
 import { WorkloadRow } from "./WorkloadRow";
 import { Icon } from "@/components/ui/Icon";
 
@@ -19,7 +20,9 @@ const fieldNames: Record<keyof WorkloadDraft, string> = {
 };
 
 export function Estimator({ options }: { options: ModelOption[] }) {
-  const { rows, add, edit, remove, status, warning, reset, retry, replace } = useWorkloadDraft(options);
+  const { rows, add, edit, remove, status, warning, reset, retry, replace, importReviewed } = useWorkloadDraft(options);
+  const [ai, setAi] = useState(false);
+  const imported = useRef<string | null>(null);
   const [review, setReview] = useState(false);
   type Outcome = { rows: typeof rows } & ({ report: Estimate } | { error: string });
   const [estimate, setEstimate] = useState<Outcome | null>(null);
@@ -82,6 +85,11 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       initialized.current = ready;
       return;
     }
+    if (imported.current) {
+      document.getElementById(imported.current)?.focus();
+      imported.current = null;
+      return;
+    }
     if (before.length === rows.length) return;
 
     const removedAt = before.findIndex(old => !rows.some(row => row.id === old.id));
@@ -92,17 +100,32 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   }, [rows, ready]);
 
   return (
-    <form aria-labelledby="manual" noValidate onSubmit={event => {
+    <>
+    <div className="intake">
+      <h2 id={ai ? "ai-title" : "manual"}>
+        <Icon name={ai ? "sparkle" : "manual"} /> {ai ? "AI intake" : "Manual input"}
+      </h2>
+      <button type="button" disabled={!ready} onClick={() => {
+        setAi(!ai);
+        requestAnimationFrame(() => document.getElementById(ai ? rows[0].id : "description")?.focus());
+      }}>
+        <Icon name={ai ? "manual" : "sparkle"} /> {ai ? "Back to manual" : "AI intake"}
+      </button>
+    </div>
+    {ai && <Intake options={options} count={rows.length} onImport={(draft, overwrite) => {
+      const first = importReviewed(draft, overwrite);
+      if (!first) return false;
+      imported.current = first;
+      setEstimate(null);
+      setReview(false);
+      setAi(false);
+      return true;
+    }} />}
+    <form hidden={ai} aria-label="Manual input" noValidate onSubmit={event => {
       event.preventDefault();
       setReview(true);
       requestAnimationFrame(() => summary.current?.focus());
     }}>
-      <div className="intake">
-        <h2 id="manual"><Icon name="manual" /> Manual input</h2>
-        <button type="button" disabled>
-          <Icon name="sparkle" /> AI intake <span>Coming soon</span>
-        </button>
-      </div>
       <fieldset disabled={!ready} className="min-w-0">
         <legend className="sr-only">Manual workloads</legend>
         <div className="draft-bar">
@@ -166,5 +189,6 @@ export function Estimator({ options }: { options: ModelOption[] }) {
         <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{estimate.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
     </form>
+    </>
   );
 }

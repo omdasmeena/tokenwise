@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isModelId, models, type ModelId } from "@/domain/catalog/models";
 import { tasks, type Provider } from "@/domain/catalog/types";
-import { isPercentage, isWorkloadId, maxWorkloads, qualities, type WorkloadDraft } from "./workload";
+import { isPercentage, isWorkloadId, maxWorkloads, qualities, type EditableWorkload, type WorkloadDraft } from "./workload";
 
 const providers = new Set<string>(Object.values(models).map(model => model.provider));
 const integer = /^\d+$/;
@@ -98,7 +98,7 @@ export const workloadsSchema = z.array(z.unknown()).transform((rows, ctx) => {
 
 export type FieldErrors = Partial<Record<keyof WorkloadDraft, string>>;
 
-export function validateWorkloads(rows: readonly WorkloadDraft[]) {
+export function validateWorkloads(rows: readonly EditableWorkload[]) {
   const result = workloadsSchema.safeParse(rows);
   const errors: FieldErrors[] = rows.map(() => ({}));
   const collection: string[] = [];

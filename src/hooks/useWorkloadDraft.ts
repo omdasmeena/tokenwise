@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { maxWorkloads, qualities, type ModelOption, type WorkloadDraft as DraftRow } from "@/contracts/workload";
+import { prepareImport, type IntakeReview } from "@/lib/intakeReview";
 import { tasks } from "@/domain/catalog/types";
 import { DraftSizeError, restoreDraft, saveDraft, workloadKey } from "@/lib/workloadStorage";
 
@@ -145,6 +146,15 @@ export function useWorkloadDraft(options: ModelOption[]) {
     commit([...current, blank(id, options)]);
   }
 
+  function importReviewed(review: IntakeReview, replace: boolean) {
+    if (!initialized.current) return null;
+    const batch = prepareImport(latest.current, review, replace, next.current);
+    if (!batch) return null;
+    next.current = batch.next;
+    commit(batch.rows);
+    return batch.first;
+  }
+
   function remove(id: string) {
     if (latest.current.length > 1) commit(latest.current.filter(row => row.id !== id));
   }
@@ -174,7 +184,7 @@ export function useWorkloadDraft(options: ModelOption[]) {
   }
 
   return {
-    rows, add, remove, edit, status, warning, reset,
+    rows, add, remove, edit, importReviewed, status, warning, reset,
     retry: () => commit(latest.current, "retry"),
     replace: () => commit(latest.current, "replace"),
   };

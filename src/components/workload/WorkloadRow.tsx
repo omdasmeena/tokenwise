@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FieldErrors } from "@/contracts/workloadSchema";
-import { isPercentage, qualities, type ModelOption, type WorkloadDraft as DraftRow } from "@/contracts/workload";
+import { isPercentage, qualities, type ModelOption, type EditableWorkload as DraftRow } from "@/contracts/workload";
 import { tasks } from "@/domain/catalog/types";
 import type { Edit } from "@/hooks/useWorkloadDraft";
 import { Icon } from "@/components/ui/Icon";
@@ -12,13 +12,14 @@ type Props = {
   number: number;
   options: ModelOption[];
   edit: Edit;
+  source?: (key: keyof Omit<DraftRow, "id" | "allowAlternative">) => React.ReactNode;
   remove?: () => void;
 };
 
 // Both controls use tenths of a percentage point. Do not round partial edits.
 const percentageStep = 0.1;
 
-function Percentage({ row, title, field, label, hint, edit, error, touch }: Pick<Props, "row" | "edit"> & {
+function Percentage({ row, title, field, label, hint, edit, error, touch, source }: Pick<Props, "row" | "edit" | "source"> & {
   error?: string; touch: () => void;
   title: string; field: "repeatedPrefix" | "batchEligible"; label: string; hint: string;
 }) {
@@ -30,7 +31,7 @@ function Percentage({ row, title, field, label, hint, edit, error, touch }: Pick
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id}>{label}{source?.(field)}</label>
         <div className="percent">
           <input id={id} type="text" inputMode="decimal" required
             aria-describedby={description} aria-invalid={!!error} value={value}
@@ -66,7 +67,7 @@ const volumes = [
   ["outputTokens", "Avg. output tokens", "500"],
 ] as const;
 
-export function WorkloadRow({ row, number, options, edit, remove, errors, review }: Props) {
+export function WorkloadRow({ row, number, options, edit, remove, errors, review, source }: Props) {
   const [touched, setTouched] = useState<Partial<Record<keyof DraftRow, boolean>>>({});
   function touch(key: keyof DraftRow) {
     setTouched(current => ({ ...current, [key]: true }));
@@ -121,10 +122,12 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
     items: readonly (string | ModelOption)[]) {
     return (
       <label className="field">
-        {label}
+        <span>{label}{source?.(field)}</span>
         <span className="picker">
           <select {...control(field)} value={row[field]} required disabled={!items.length}
             onChange={event => changeSelection(field, event.target.value)}>
+            {(field === "task" || field === "quality") && !row[field] &&
+              <option disabled value="">Select {label.toLowerCase()}</option>}
             {field === "provider" && !row.provider && <option disabled value="">Select a provider</option>}
             {field === "model" && <option value="">Select a model</option>}
             {items.map(item => typeof item === "string"
@@ -144,14 +147,14 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
         <h3 id={row.id} tabIndex={-1} className="flex scroll-mt-6 items-center gap-3 text-lg font-semibold tracking-tight">
           <span className="mark"><Icon name="layers" size={19} /></span>{title}
         </h3>
-        <button className="remove" type="button" disabled={!remove} onClick={remove}
+        {!source && <button className="remove" type="button" disabled={!remove} onClick={remove}
           aria-label={"Remove " + title} title={remove ? "Remove workload" : "Keep at least one workload"}>
           <Icon name="trash" size={16} /> Remove
-        </button>
+        </button>}
       </div>
       <div className="fields md:grid-cols-3">
         <label className="field">
-          <span>Workload name <span className="muted">(optional)</span></span>
+          <span>Workload name <span className="muted">(optional)</span>{source?.("name")}</span>
           <input {...control("name")} type="text" maxLength={100} placeholder="e.g. Support chatbot"
             value={row.name} onChange={event => edit("name", event.target.value)} />
           {errorFor("name")}
@@ -176,7 +179,7 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
       <div className="fields md:grid-cols-3">
         {volumes.map(([key, label, example]) => (
           <label className="field" key={key}>
-            <span>{label} {key !== "monthlyRequests" && <span className="muted">/ request</span>}</span>
+            <span>{label} {key !== "monthlyRequests" && <span className="muted">/ request</span>}{source?.(key)}</span>
             <input {...control(key)} type="text" inputMode="numeric" required placeholder={"e.g. " + example}
               value={row[key]} onChange={event => edit(key, event.target.value)} />
             {errorFor(key)}
@@ -188,10 +191,10 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
         {select("quality", "Quality requirement", qualities)}
       </div>
       <div className="tuning">
-        <Percentage title={title} row={row} edit={edit} field="repeatedPrefix"
+        <Percentage source={source} title={title} row={row} edit={edit} field="repeatedPrefix"
           error={message("repeatedPrefix")} touch={() => touch("repeatedPrefix")} label="Repeated prefix"
           hint="Share of input tokens repeated at the start of prompts. Repetition doesn’t guarantee cache hits." />
-        <Percentage title={title} row={row} edit={edit} field="batchEligible"
+        <Percentage source={source} title={title} row={row} edit={edit} field="batchEligible"
           error={message("batchEligible")} touch={() => touch("batchEligible")} label="Batch-eligible requests"
           hint="Share of requests that can run asynchronously and wait for a response." />
       </div>
