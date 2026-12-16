@@ -45,6 +45,12 @@ Open **Manual input**, select a provider and model, enter usage and choose **Cal
 
 Transient failures allow a user-initiated retry after any applicable server delay. The client stops waiting after 15 seconds. It never retries automatically. Cancelling a request cannot guarantee that an upstream operation already dispatched has stopped.
 
+## Results dashboard
+
+Calculate to compare current and qualified monthly costs and a separate hypothetical 20% Meterline commitment. Annual figures extrapolate twelve identical months. The waterfall shows marginal changes as strategies become available. Expand plan details for selected allocations, evidence and conditional trials. The expenditure chart uses selected plan charges before commitment.
+
+When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Signup and inquiries are not connected.
+
 ## AI intake API (disabled)
 
 `POST /api/intake` accepts uncompressed UTF-8 `application/json` with only a `description` string. The request body is limited to 32 KiB while streaming, with a two-second read deadline. The description must contain non-whitespace text and fit 2,000 UTF-16 code units before trimming. Browser requests with a foreign Origin are rejected.

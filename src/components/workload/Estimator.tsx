@@ -10,6 +10,8 @@ import { Icon } from "@/components/ui/Icon";
 
 import { estimate as optimize, type Estimate } from "@/domain/cost/estimate";
 import { Assumptions, OptimizationResults, readReviews } from "./Optimization";
+import { ResultsDashboard } from "@/components/results/Dashboard";
+import { currentResult } from "@/lib/dashboard";
 import { BaselineResults } from "./BaselineResults";
 
 const fieldNames: Record<keyof WorkloadDraft, string> = {
@@ -28,11 +30,12 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   const [estimate, setEstimate] = useState<Outcome | null>(null);
   // Draft edits and resets replace the array. Discard the obsolete outcome
   // during render so reverting an edit cannot resurrect a previous estimate.
-  if (estimate && estimate.rows !== rows) setEstimate(null);
+  const visible = currentResult(estimate, rows);
+  if (estimate && !visible) setEstimate(null);
 
   useLayoutEffect(() => {
     if (estimate && estimate.rows === rows)
-      document.getElementById("report" in estimate ? "baseline" : "calculation-error")?.focus();
+      document.getElementById("report" in estimate ? "dashboard" : "calculation-error")?.focus();
   }, [estimate, rows]);
 
   function calculate(event: React.MouseEvent<HTMLButtonElement>) {
@@ -174,11 +177,18 @@ export function Estimator({ options }: { options: ModelOption[] }) {
           </div>
         </div>
       </fieldset>
-      {estimate?.rows === rows && ("report" in estimate ? <>
-        <BaselineResults report={estimate.report.report} />
-        <OptimizationResults result={estimate.report} />
+      {visible && ("report" in visible ? <>
+        <ResultsDashboard result={visible.report} />
+        <details className="card mt-4">
+          <summary className="cursor-pointer font-semibold text-violet-800">Usage, rates and baseline calculations</summary>
+          <BaselineResults report={visible.report.report} />
+        </details>
+        <details className="card mt-4">
+          <summary className="cursor-pointer font-semibold text-violet-800">Plan details, quality evidence and conditional trials</summary>
+          <OptimizationResults result={visible.report} />
+        </details>
       </> :
-        <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{estimate.error}</p>)}
+        <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{visible.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
     </form>
     </>

@@ -82,11 +82,35 @@ function Comparison({ baseline, optimized }: { baseline: Costs; optimized: Costs
   </div>;
 }
 
+// Reference IDs and destinations from MODEL_TIERS.md, revision 2.
+const evidenceLinks: Record<string, string> = {
+  "G1": "https://developers.openai.com/api/docs/guides/model-selection",
+  "G2": "https://platform.claude.com/docs/en/models/haiku-5-5/overview",
+  "B14": "https://huggingface.co/Qwen/Qwen3.5-9B",
+  "B15": "https://huggingface.co/zai-org/GLM-5.3",
+  "B16": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+  "B12": "https://arena.ai/leaderboard/chat/text?styleControl=off",
+  "B4": "https://openai.com/index/introducing-gpt-6-3-astra/",
+  "B5": "https://artificialanalysis.ai/evaluations/terminalbench-4-1",
+  "B3": "https://www.tbench.ai/leaderboard/terminal-bench/2.0",
+  "B1": "https://openai.com/open-models/",
+  "B2": "https://www.anthropic.com/claude-sonnet-5-5",
+  "B6": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813",
+  "B7": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+  "B8": "https://huggingface.co/Qwen/Qwen3.8-27B",
+  "B9": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "B10": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512",
+  "B11": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+  "B13": "https://www.anthropic.com/claude-haiku-5-5"
+};
+
 function Evidence({ assessment }: { assessment: Plan["allocations"][number]["assessment"] }) {
   if (assessment.status === "unchanged") return null;
   const { evidence } = assessment;
   return <>
-    <p>Task fit · {assessment.status} · {evidence.scope} · {evidence.references.join(", ")}</p>
+    <p>Task fit · {assessment.status} · {evidence.scope} · {evidence.references.map(ref => evidenceLinks[ref]
+      ? <a className="mr-2 underline" key={ref} href={evidenceLinks[ref]} target="_blank" rel="noopener noreferrer">
+        {ref}<span className="sr-only"> (new tab)</span></a> : ref)}</p>
     <p>{evidence.grade ? "Benchmark grade " + evidence.grade : "Grade unverified"} ·
       {" "}{evidence.confidence ?? "Unverified"} confidence · {evidence.setting ? "Setting " + evidence.setting : "Setting unverified"}</p>
     <p className="hint">{evidence.limitation}</p>
@@ -103,7 +127,9 @@ function Details({ plan }: { plan: Plan }) {
       {a.mode === "batch" && <p>Batch constraints {plan.review.batchWindow ? "confirmed" : "require confirmation"}.</p>}
       {a.cache && <p>{a.cache.prefix} prefix tokens · {a.cache.hits} assumed hits · {a.cache.lifetime}</p>}
       <p className="hint">Ordinary input {a.ordinary} · Reads {a.reads} · Writes {a.writes} · Output {a.output}</p>
-      <p className="hint">Pricing register {a.sources.map(s => s.ref).join(", ")}</p>
+      <p className="hint">Pricing register {a.sources.map(s =>
+        <a key={s.ref} className="mr-2 underline" href={s.url} target="_blank" rel="noopener noreferrer">
+          {s.ref}<span className="sr-only"> (new tab)</span></a>)}</p>
     </div>)}
     {plan.assumptions.map(note => <p className="hint mt-1" key={note}>{note}</p>)}
   </>;

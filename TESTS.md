@@ -63,6 +63,12 @@ Run `npm test -- tests/unit/intake-review.test.ts tests/unit/intake-fallback.tes
 
 For production browser regression, test the real unavailable endpoint separately from controlled browser responses. Check keyboard focus, retained drafts, cooldowns, switching during extraction, review confirmation and manual calculation at 320, 390, 768 and 1280 CSS pixels. No successful mock demonstrates live extraction quality.
 
+### Results dashboard
+
+Run `npm test -- tests/unit/dashboard.test.ts` to check the transformation from engine output to dashboard values. The reference case starts at $3,200 and selects a $1,200 qualified plan. The additional hypothetical $240 discount leaves $960 and total estimated savings of $2,240 (70%), or $26,880 over twelve identical months.
+
+The suite checks matched periods, signed marginal steps, exact charge totals, partial coverage, excluded trials, strict messaging boundaries, stale snapshots, sub-cent and extreme values. Zero spend and a cost increase use synthetic presentation fixtures without changing catalog data. Browser checks should also exercise scenario controls, keyboard focus, chart geometry and the exact text alternatives on narrow screens.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
