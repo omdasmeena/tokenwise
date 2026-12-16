@@ -83,6 +83,57 @@ See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `G
 
 **No environment setting enables paid calls today.** The production route supplies neither admission guard and returns 503 for valid configured requests. Only tests inject approvals. Before deployment implement trusted-proxy per-IP throttling, exact prompt and schema token bounds (4,096 input tokens), verified model billing and atomic PostgreSQL reservation against the shared $5 UTC daily cap. Add dispatch deduplication and settlement, including conservative charging for ambiguous outcomes, as described in [ARCHITECTURE.md](ARCHITECTURE.md). The admission interface alone provides none of these protections. The UI can submit requests and show the unavailable response. Keep paid dispatch disabled until the safeguards are verified.
 
+## Supabase database foundation
+
+Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. Its only operation today is a non-mutating connection check. No report, lead, sharing, email or budget endpoint is enabled.
+
+### Set up a hosted development project
+
+1. Create a dedicated development project in the [Supabase dashboard](https://supabase.com/dashboard). Review the plan and region first. Keep the database password in a password manager.
+2. In **Connect**, copy the HTTPS project URL, not the PostgreSQL connection string. Under **Settings → API Keys**, create a dedicated [secret key](https://supabase.com/docs/guides/getting-started/api-keys). The adapter accepts the default hosted URL with a 20-character project ref and an `sb_secret_` credential. Custom domains, local endpoints, legacy JWTs and publishable keys are intentionally rejected.
+3. Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` to the ignored `.env.local` using the empty entries in `.env.example`. Preserve existing settings. Never prefix secrets with `NEXT_PUBLIC_`, log them, put them in client code or commit the local file. Keep AI intake disabled. Restart the development server after changes.
+4. For a fresh dashboard-managed project, open **SQL Editor**, check the selected project and run [the foundation migration](supabase/migrations/20261216180000_tokenwise_foundation.sql) as a single transaction. Record the applied filename. Apply future migrations once in timestamp order. For CLI-managed projects use the [migration workflow](https://supabase.com/docs/guides/deployment/database-migrations) from the start. Manually executing SQL does not register CLI history. Do not apply the same migration twice.
+5. Verify the six tables, indexes and access controls using [TESTS.md](TESTS.md). Enable the Data API for the public schema to perform the server check. No anonymous policies are needed.
+
+### Test the server connection
+
+With Node 22.16 or newer and installed dependencies, the following PowerShell command performs a real, optional HEAD request from the repository root. It prints only a status. Use a trusted development environment with the intended project variables. Existing shell variables override the env file.
+
+```powershell
+node --env-file=.env.local --input-type=module -e "
+import { createClient } from '@supabase/supabase-js';
+try {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SECRET_KEY;
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(url) || !key?.startsWith('sb_secret_')) throw Error();
+  const db = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    db: { retry: false }, global: { fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }) }
+  });
+  const { error } = await db.from('estimates').select('id', { head: true }).limit(1);
+  if (error) throw Error();
+  console.log('Connection OK');
+} catch { console.error('Database unavailable'); process.exitCode = 1; }
+"
+```
+
+Check the URL, credential, migration, schema exposure and grants on failure. Do not relax RLS. The same probe is available to trusted server code as `database.checkConnection()`.
+
+### Storage and access boundaries
+
+All tables use [row level security](https://supabase.com/docs/guides/database/postgres/row-level-security) with no client policies. The migration revokes default table access from PUBLIC, anon, authenticated and service_role. The secret uses service_role, which **bypasses RLS**. Ordinary grants still matter. The only application grant is SELECT on estimates.id for the probe. The SDK types expose only this column. Extend grants and types with each future repository. Restrict any future RPC execution explicitly. No custom database functions are installed.
+
+- **estimates** keeps immutable private workloads and recomputed engine results with an owner token digest, expiry, evaluation date and snapshot, engine and catalog versions. `privateSnapshot` validates rows and reviews and computes the result locally. Supply server-controlled dates. Never accept browser-calculated totals. JSON money and aggregate token counts stay decimal strings.
+- **public_reports** stores a separate versioned projection, preview digest, expiry and revocation. Two independent UUIDv4 values supply 244 random bits for the default unique slug. One report can reference an estimate. Deleting an estimate preserves the report and clears its reference. No direct public reads or writes are granted.
+- **leads** holds private email, company, role, spend band, consent purpose and version, and optional estimate and report links. Optional spending bounds use exact PostgreSQL numeric. Write decimal strings and project numeric values as text in future queries to avoid JavaScript rounding. Active price alerts deduplicate by normalized email. Independent inquiries remain possible. Record sending before dispatch and accepted, failed or unknown afterward. Never automatically resend an ambiguous delivery.
+- **request_keys** scopes retries by anonymous session digest, route and request UUID. Future mutations must claim keys transactionally, reject changed payload digests and avoid duplicating leads, sends or owner credentials. Use a single database transaction for report and contact creation.
+- **budget_days** and **intake_reservations** use integer micro-USD and a UTC day. Request UUIDs identify reservations. Only reserved, dispatched, settled and released lifecycle shapes are permitted.
+
+### Publication and spending gates
+
+SQL checks snapshot envelopes. The recursive public allowlist is enforced in application code by `publicSnapshotV1` in `src/server/reports/snapshot.ts`. Before granting writes, the future publisher must build from trusted server results, validate on write and read, reconcile amounts, verify ownership, show the exact preview and require consent tied to its digest. Use the same projection for every public surface. Allow only version/date metadata, numbered rows with catalog identities, request and token volumes, routing percentages, matched savings, totals and strategy changes. Exclude names, private IDs, free text, credentials and all contact data. Do not publish private JSON. Keep historical validators when versions change. No live sharing exists.
+
+The $5 daily cap is **not enforced by tables alone**. Task 27 must verify the full billable upper bound, apply persistent rate limits and lock the UTC day row in a transaction. Claim the request ID and reserve the ceiling-rounded amount only if reserved plus settled plus the bound stays within 5,000,000 micro-USD. Commit before dispatch. Recheck the UTC day and transition once to dispatched. Settle once under lock, transferring the reservation to actual charges or the full bound if uncertain. Release only provably undispatched work. Never retry ambiguous dispatches. Until these controls exist, the production route remains fail-closed.
+
 ## Testing
 
 Run `npm test` for one pass or `npm run test:watch` during development.

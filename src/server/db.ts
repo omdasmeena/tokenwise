@@ -1,0 +1,37 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { databaseConfig } from "./env";
+import type { Database } from "./database.types";
+
+function connect() {
+  const { url, key } = databaseConfig();
+  return createClient<Database>(url, key, {
+    db: { retry: false },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: (input, init) => fetch(input, {
+        ...init, cache: "no-store", redirect: "error", signal: init?.signal ?? AbortSignal.timeout(8000),
+      }),
+    },
+  });
+}
+
+// The client never leaves this server boundary. Add operations only alongside
+// their grants and repository-specific input/output validation.
+export function createDatabase(factory = connect) {
+  let client: ReturnType<typeof connect> | undefined;
+  return {
+    async checkConnection() {
+      try {
+        client ??= factory();
+        const { error } = await client.from("estimates").select("id", { head: true }).limit(1);
+        if (!error) return { ok: true } as const;
+      } catch {
+        // Discard transport, SDK and configuration details, including request headers.
+      }
+      return { ok: false, code: "database_unavailable" } as const;
+    },
+  };
+}
+
+export const database = createDatabase();

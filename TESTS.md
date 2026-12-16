@@ -73,6 +73,24 @@ The suite checks matched periods, signed marginal steps, exact charge totals, pa
 
 Run `npm test -- tests/unit/recommendations.test.ts` to check the three-model cap, stable ties, repeated assignments, floor changes, conditional isolation, overlapping batch and replacement scenarios, workload scoping and snapshot invalidation. The reference replacement saves $2,000 before a separate $240 hypothetical discount. Synthetic plan costs exercise matched-period comparisons, zero benefits and sub-cent differences without changing the catalog. Production browser checks should also expand evidence by keyboard, switch pricing scenarios and confirm that edits clear the shortlist.
 
+### Database foundation
+
+Run `npm test -- tests/unit/database.test.ts` offline. The suite checks URL and secret validation, lazy server initialization, a mocked SDK HEAD request, sanitized failures, exact engine serialization, nested public field rejection and continued manual calculation and AI guard denial. Vitest stubs the Next.js server-only marker. The production build checks module boundaries separately.
+
+On an **empty disposable** PostgreSQL database with Supabase roles, apply the foundation migration and run [tests/integration/database.sql](tests/integration/database.sql) as the migration owner. The script uses fixtures, temporary grants and role switches inside a transaction ending in rollback. Use a dedicated session, stop on the first error and roll back if interrupted. Never run it against live data. With psql connected to the disposable database, use `psql -X -v ON_ERROR_STOP=1 -f tests/integration/database.sql`.
+
+The SQL checks cover all six tables, client ACLs, absence of permissive policies, role-based reads and writes, exact spend bounds, alert deduplication, owner expiry, replay keys, duplicate reservations, UTC dispatch and accounting constraints. A read-only inspection in the dashboard should return six rows with RLS enabled and both access flags false.
+
+```sql
+select relname, relrowsecurity,
+  has_any_column_privilege('anon', oid, 'SELECT,INSERT,UPDATE') as anon_access,
+  has_any_column_privilege('authenticated', oid, 'SELECT,INSERT,UPDATE') as user_access
+from pg_class where relnamespace = 'public'::regnamespace
+and relname in ('estimates','public_reports','leads','request_keys','budget_days','intake_reservations');
+```
+
+Local verification used PGlite 0.6.3 (embedded PostgreSQL 19) with stand-in anon, authenticated and BYPASSRLS service_role roles and permissive initial default grants. This exercises real PostgreSQL semantics in one session. It does not verify hosted Supabase defaults, PostgREST exposure, secret connectivity or concurrent accounting. Repeat on a disposable hosted project and use the README probe. Task 27 must test concurrent reservations, dispatch replay, settlement, crash recovery and UTC rollover.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
