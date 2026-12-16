@@ -5,7 +5,7 @@ import { models } from "@/domain/catalog/models";
 import type { Estimate } from "@/domain/cost/estimate";
 import { easyDefaults, type Plan, type Review } from "@/domain/cost/plans";
 import { headlineUsd, savings } from "@/domain/cost/money";
-import { bounds } from "@/domain/cost/rank";
+import { bounds, type Recommendation } from "@/domain/cost/rank";
 import { periods, type Costs } from "@/domain/cost/price";
 
 export function readReviews(form: HTMLFormElement, rows: WorkloadDraft[]) {
@@ -117,7 +117,7 @@ function Evidence({ assessment }: { assessment: Plan["allocations"][number]["ass
   </>;
 }
 
-function Details({ plan }: { plan: Plan }) {
+export function PlanDetails({ plan }: { plan: Recommendation }) {
   return <>
     <p className="mt-2 font-medium">{plan.strategies.join(" + ") || "Keep current pricing"}</p>
     {plan.routing && <p>Assumed easy share {plan.routing.percent}% · {plan.routing.source}</p>}
@@ -192,12 +192,12 @@ export function OptimizationResults({ result }: { result: Estimate }) {
         {item.routing && <p className="hint">Reviewed easy share {item.routing.percent}% · {item.routing.source}
           {item.exclusions.some(e => e.code === "routing-dominated") && " · A single model is at least as competitive."}</p>}
         <p className="mt-2 font-semibold">Selected plan</p>
-        <Details plan={item.selected} />
+        <PlanDetails plan={item.selected} />
         <Comparison baseline={item.baseline.costs} optimized={item.selected.costs} />
         {item.trial && <details className="mt-3 rounded-lg bg-amber-50 p-3">
           <summary className="cursor-pointer font-medium">Conditional trial · Potential savings if your evaluation passes</summary>
           <p className="mt-2">Verify task quality, model settings, reuse and processing constraints before switching.</p>
-          <Details plan={item.trial} />
+          <PlanDetails plan={item.trial} />
           <Comparison baseline={item.baseline.costs} optimized={item.trial.costs} />
         </details>}
         {item.standalone.length > 0 && <details className="mt-3">

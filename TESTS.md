@@ -69,6 +69,10 @@ Run `npm test -- tests/unit/dashboard.test.ts` to check the transformation from 
 
 The suite checks matched periods, signed marginal steps, exact charge totals, partial coverage, excluded trials, strict messaging boundaries, stale snapshots, sub-cent and extreme values. Zero spend and a cost increase use synthetic presentation fixtures without changing catalog data. Browser checks should also exercise scenario controls, keyboard focus, chart geometry and the exact text alternatives on narrow screens.
 
+### Recommendation regression coverage
+
+Run `npm test -- tests/unit/recommendations.test.ts` to check the three-model cap, stable ties, repeated assignments, floor changes, conditional isolation, overlapping batch and replacement scenarios, workload scoping and snapshot invalidation. The reference replacement saves $2,000 before a separate $240 hypothetical discount. Synthetic plan costs exercise matched-period comparisons, zero benefits and sub-cent differences without changing the catalog. Production browser checks should also expand evidence by keyboard, switch pricing scenarios and confirm that edits clear the shortlist.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.

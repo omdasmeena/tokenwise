@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Estimate } from "@/domain/cost/estimate";
 import { savings } from "@/domain/cost/money";
 import { dashboard, rate, scenarios, usd, variable, type Dashboard, type Period } from "@/lib/dashboard";
+import { Recommendations } from "./Recommendations";
 import type { Mark } from "./Plot";
 
 const Plot = dynamic(() => import("./Plot"), { ssr: false });
@@ -114,6 +115,7 @@ export function ResultsDashboard({ result }: { result: Estimate }) {
       Switch scenarios to compare matched costs. Actual usage timing is unknown.</p>}
     {data ? <Overview data={data} partial={partial} /> :
       <p className="warning">No verified expenditure or savings total is available. Check the model restrictions below.</p>}
+    <Recommendations result={result} period={selected} />
     <h3 className="pt-3 text-lg font-semibold">Workloads before commitment</h3>
     {result.results.map((item, i) => {
       const row = result.report.rows[i];

@@ -28,7 +28,11 @@ export function messageFor(total: Costs, efficient: boolean) {
 
 export function variable(result: Estimate) {
   return result.report.rows.some(r => r.quote.kind === "range") ||
-    result.results.some(r => r.status === "priced" && r.waterfall.some(s => s.after.peak !== s.after.offPeak));
+    result.results.some(r => r.status === "priced" && (
+      r.waterfall.some(s => s.after.peak !== s.after.offPeak) ||
+      r.recommendations.some(p => p.costs.peak !== p.costs.offPeak) ||
+      r.trial?.costs.peak !== r.trial?.costs.offPeak
+    ));
 }
 
 const stageLabels = {

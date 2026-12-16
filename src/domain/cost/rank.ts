@@ -16,6 +16,32 @@ function compare(a: Plan, b: Plan) {
     (a.key === b.key ? 0 : a.key < b.key ? -1 : 1);
 }
 
+// Keep the cheapest qualified configuration for each distinct model assignment.
+// Processing on the incumbent is reported separately, never as a new model.
+function shortlist(qualified: Plan[]) {
+  const seen = new Set<string>();
+  const choices = [];
+  for (const plan of qualified) {
+    if (!plan.allocations.some(a => a.id !== plan.original)) continue;
+    const identity = JSON.stringify([...new Set(plan.allocations.map(a =>
+      JSON.stringify([a.segment, a.provider, a.id])))].sort());
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    const { key, strategies, assumptions, routing, costs, savings, review, status } = plan;
+    choices.push({ key, strategies, assumptions, routing, costs, savings, review, status,
+      allocations: plan.allocations.map(a => ({
+        id: a.id, provider: a.provider, revision: a.revision, segment: a.segment,
+        mode: a.mode, requests: a.requests, assessment: a.assessment, sources: a.sources,
+        ordinary: a.ordinary, reads: a.reads, writes: a.writes, output: a.output, cache: a.cache,
+      })),
+    });
+    if (choices.length === 3) break;
+  }
+  return choices;
+}
+
+export type Recommendation = ReturnType<typeof shortlist>[number];
+
 export function rank(plans: Plan[]) {
   const baseline = plans.find(p => !p.strategies.length);
   if (!baseline) throw new Error("Missing no-change plan");
@@ -47,5 +73,5 @@ export function rank(plans: Plan[]) {
       })),
     }];
   });
-  return { baseline, qualified, conditional, standalone, selected: qualified[0] ?? baseline };
+  return { baseline, qualified, conditional, standalone, recommendations: shortlist(qualified), selected: qualified[0] ?? baseline };
 }

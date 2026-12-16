@@ -51,6 +51,16 @@ Calculate to compare current and qualified monthly costs and a separate hypothet
 
 When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Signup and inquiries are not connected.
 
+### Per-workload recommendations
+
+The assignment asks for three suitable models. Each priced workload shows up to three distinct qualified model assignments. A routed assignment includes both destinations. A cheaper processing variant on the current model can be selected separately. Neither the unchanged baseline nor conditional trials fill model slots.
+
+The engine first requires a strict cost reduction in both matched periods, verified pricing and the original quality floor. A route must beat the best qualified single destination. Rank by lowest worst monthly expenditure, then lowest best expenditure, fewer strategies, fewer allocations and finally stable plan key. Keep the first configuration for each distinct host, model and traffic segment assignment. Changing the displayed pricing period updates amounts while preserving this order.
+
+Each alternative compares its complete plan with the same baseline. Do not add alternatives, standalone strategies or the marginal waterfall to the selected savings. Only selected qualified plans and unchanged usage enter optimized expenditure. The hypothetical Meterline scenario discounts that residual once by 20%. Verify commercial eligibility and utilization before signing.
+
+Expand a plan for evidence, assumptions and validation steps. Effort is a qualitative engineering estimate. A single migration or processing change is moderate. Routing or combining strategies is high because it requires coordination and additional validation. Benchmark scope and settings matter. Test quality and latency on representative traffic. Unconfirmed quality, cache reuse or batch conditions keep a trial outside all qualified savings.
+
 ## AI intake API (disabled)
 
 `POST /api/intake` accepts uncompressed UTF-8 `application/json` with only a `description` string. The request body is limited to 32 KiB while streaming, with a two-second read deadline. The description must contain non-whitespace text and fit 2,000 UTF-16 code units before trimming. Browser requests with a foreign Origin are rejected.

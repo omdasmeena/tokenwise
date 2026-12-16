@@ -33,7 +33,7 @@ export function estimate(input: unknown, date: string, reviews: Readonly<Record<
     return { status: "priced", id: row.id, routing: search.routing, exclusions,
       baseline: { costs: ranked.baseline.costs },
       selected: ranked.selected, trial: ranked.conditional[0] ?? null,
-      standalone: ranked.standalone,
+      standalone: ranked.standalone, recommendations: ranked.recommendations,
       waterfall: waterfall(ranked.baseline, ranked.qualified),
     } as const;
   });
