@@ -4,15 +4,9 @@ import { maxWorkloads, type EditableWorkload, type ModelOption, type WorkloadDra
 import { workloadsSchema } from "@/contracts/workloadSchema";
 import type { Edit } from "@/hooks/useWorkloadDraft";
 
-const requestId = z.string().min(1).max(128);
+import { classifyFailure, requestId, retryTime, type IntakeFailure } from "./intakeFailure";
+
 const success = reviewDraft.extend({ requestId });
-const failure = z.strictObject({
-  requestId,
-  error: z.strictObject({
-    code: z.string().regex(/^[a-z_]{1,64}$/), message: z.string().max(512),
-    fields: z.array(z.string().max(64)).max(10),
-  }),
-});
 
 type Original = z.infer<typeof reviewDraft>["workloads"][number];
 export type IntakeReview = {
@@ -39,11 +33,7 @@ export function readIntake(payload: unknown, options: ModelOption[]): IntakeRevi
 }
 
 export function intakeError(payload: unknown) {
-  const result = failure.safeParse(payload);
-  if (!result.success) return "The response could not be verified. Try manual input.";
-  return result.data.error.code === "invalid_request"
-    ? "Check your workload description and try again."
-    : "AI intake is unavailable. You can still enter workloads manually.";
+  return classifyFailure(payload).message;
 }
 
 export function editReview(review: IntakeReview, index: number, [key, value]: Parameters<Edit>): IntakeReview {
@@ -77,13 +67,55 @@ export function prepareImport(current: WorkloadDraft[], review: IntakeReview, re
   return { rows: [...kept, ...incoming], first: incoming[0].id, next };
 }
 
-export async function requestIntake(description: string, options: ModelOption[], signal: AbortSignal) {
-  const response = await fetch("/api/intake", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ description }), signal, redirect: "error", cache: "no-store",
-  });
-  const payload: unknown = await response.json();
+export const deadlineMs = 15_000;
+
+export async function requestIntake(description: string, options: ModelOption[], signal: AbortSignal):
+  Promise<IntakeReview | IntakeFailure> {
   signal.throwIfAborted();
-  if (!response.ok) return intakeError(payload);
-  return readIntake(payload, options) ?? "The extraction could not be verified. Try manual input.";
+  const deadline = new AbortController();
+  const combined = AbortSignal.any([signal, deadline.signal]);
+  const timer = setTimeout(() => deadline.abort(), deadlineMs);
+
+  async function send() {
+    const response = await fetch("/api/intake", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description }), signal: combined, redirect: "error", cache: "no-store",
+    });
+    let payload: unknown;
+    try { payload = await response.json(); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    if (response.ok) {
+      const draft = readIntake(payload, options);
+      if (draft) return draft;
+    }
+    const problem = classifyFailure(response.ok ? null : payload);
+    const retryAt = retryTime(response.headers.get("Retry-After"), Date.now());
+    return { ...problem, retryAt };
+  }
+
+  try {
+    // Also bound body reading and transports that ignore the abort signal.
+    const stopped = new Promise<never>((_, reject) => {
+      combined.addEventListener("abort", () => reject(combined.reason), { once: true });
+    });
+    const result = await Promise.race([send(), stopped]);
+    signal.throwIfAborted();
+    return result;
+  } catch {
+    signal.throwIfAborted();
+    return { action: "retry", message: deadline.signal.aborted
+      ? "The request timed out. You can retry or enter workloads manually."
+      : "Connection lost. Check your network before retrying." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Lock synchronously, before React commits the loading state.
+export function beginIntake(active: { current: AbortController | null }) {
+  if (active.current) return null;
+  active.current = new AbortController();
+  return active.current;
 }

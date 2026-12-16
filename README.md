@@ -37,6 +37,14 @@ LLM API expenses through intelligent, data-driven recommendations.
 
 Under active development.
 
+## Estimating without AI
+
+Open **Manual input**, select a provider and model, enter usage and choose **Calculate baseline cost**. The estimator runs locally without Gemini credentials, AI admission services or requests to the intake API.
+
+**Use manual input** returns to existing drafts after an extraction failure. Switching modes cancels pending extraction and retains the description and any edited review in page memory. Returning to a review requires fresh confirmation. Only imported workload fields join local draft storage. Reloading clears the in-memory AI session.
+
+Transient failures allow a user-initiated retry after any applicable server delay. The client stops waiting after 15 seconds. It never retries automatically. Cancelling a request cannot guarantee that an upstream operation already dispatched has stopped.
+
 ## AI intake API (disabled)
 
 `POST /api/intake` accepts uncompressed UTF-8 `application/json` with only a `description` string. The request body is limited to 32 KiB while streaming, with a two-second read deadline. The description must contain non-whitespace text and fit 2,000 UTF-16 code units before trimming. Browser requests with a foreign Origin are rejected.
@@ -57,7 +65,7 @@ Errors contain `requestId` and `error` with `code`, `message` and `fields`. Inva
 
 See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `GEMINI_API_KEY` and `GEMINI_INTAKE_MODEL` have no defaults. Use a reviewed, pinned Gemini model ID supporting [generateContent](https://ai.google.dev/api/generate-content) JSON Schema output. No model was live-tested. The adapter permits one attempt with 2,048 output tokens, an eight-second deadline, a 64 KiB response envelope and 32 KiB extracted JSON. No tools or URL retrieval are configured.
 
-**No environment setting enables paid calls today.** The production route supplies neither admission guard and returns 503 for valid configured requests. Only tests inject approvals. Before deployment implement trusted-proxy per-IP throttling, exact prompt and schema token bounds (4,096 input tokens), verified model billing and atomic PostgreSQL reservation against the shared $5 UTC daily cap. Add dispatch deduplication and settlement, including conservative charging for ambiguous outcomes, as described in [ARCHITECTURE.md](ARCHITECTURE.md). The admission interface alone provides none of these protections. Keep the UI disabled until the safeguards and review flow are complete.
+**No environment setting enables paid calls today.** The production route supplies neither admission guard and returns 503 for valid configured requests. Only tests inject approvals. Before deployment implement trusted-proxy per-IP throttling, exact prompt and schema token bounds (4,096 input tokens), verified model billing and atomic PostgreSQL reservation against the shared $5 UTC daily cap. Add dispatch deduplication and settlement, including conservative charging for ambiguous outcomes, as described in [ARCHITECTURE.md](ARCHITECTURE.md). The admission interface alone provides none of these protections. The UI can submit requests and show the unavailable response. Keep paid dispatch disabled until the safeguards are verified.
 
 ## Testing
 

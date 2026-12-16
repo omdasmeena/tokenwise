@@ -57,8 +57,14 @@ The transport suite also checks broken UTF-8, envelope and extraction limits, re
 
 `intake-schema.test.ts` checks required nullable fields and enums in generated JSON Schema, direct Zod rejection of nonfinite numbers and coercion, strict metadata boundaries, exhaustive provenance, warning limits and review gating. It tests overlapping labels at 20 rows, overflow, swapped identities, shared counts, incomplete rows, context limits and alternative-host restrictions. `prompt.test.ts` replays the authored examples and checks grouped, abbreviated, conflicting, approximate and derived quantities. These tests establish local validation behavior only.
 
+### Review and manual fallback
+
+Run `npm test -- tests/unit/intake-review.test.ts tests/unit/intake-fallback.test.ts` to check the browser-side logic in Node. Review tests cover provenance, atomic import, unique IDs, opt-in, confirmation invalidation and stale responses. Fallback tests use the actual error envelope factory and mocked fetch to exercise safe message selection, unknown codes, malformed bodies, throttling, daily exhaustion, Retry-After dates and seconds, duplicate submission, cancellation and a stalled body. Fake timers verify the client deadline and absence of automatic retries. The manual estimator fixture runs after network failure without additional fetch calls.
+
+For production browser regression, test the real unavailable endpoint separately from controlled browser responses. Check keyboard focus, retained drafts, cooldowns, switching during extraction, review confirmation and manual calculation at 320, 390, 768 and 1280 CSS pixels. No successful mock demonstrates live extraction quality.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
 
-Add database reservation and replay tests with the backend. Real extraction accuracy, the review interface and persistent safeguards remain untested.
+Add database reservation and replay tests with the backend. Live extraction accuracy and persistent safeguards remain untested.

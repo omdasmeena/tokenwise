@@ -101,18 +101,10 @@ export function Estimator({ options }: { options: ModelOption[] }) {
 
   return (
     <>
-    <div className="intake">
-      <h2 id={ai ? "ai-title" : "manual"}>
-        <Icon name={ai ? "sparkle" : "manual"} /> {ai ? "AI intake" : "Manual input"}
-      </h2>
-      <button type="button" disabled={!ready} onClick={() => {
-        setAi(!ai);
-        requestAnimationFrame(() => document.getElementById(ai ? rows[0].id : "description")?.focus());
-      }}>
-        <Icon name={ai ? "manual" : "sparkle"} /> {ai ? "Back to manual" : "AI intake"}
-      </button>
-    </div>
-    {ai && <Intake options={options} count={rows.length} onImport={(draft, overwrite) => {
+    <Intake ai={ai} enabled={ready} toggle={() => {
+      setAi(!ai);
+      if (ai) requestAnimationFrame(() => document.getElementById(rows[0].id)?.focus());
+    }} options={options} count={rows.length} onImport={(draft, overwrite) => {
       const first = importReviewed(draft, overwrite);
       if (!first) return false;
       imported.current = first;
@@ -120,7 +112,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       setReview(false);
       setAi(false);
       return true;
-    }} />}
+    }} />
     <form hidden={ai} aria-label="Manual input" noValidate onSubmit={event => {
       event.preventDefault();
       setReview(true);
