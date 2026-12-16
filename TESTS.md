@@ -40,8 +40,12 @@ For each destination and processing group, the invariant test counts ordinary in
 
 The first four waterfall steps measure marginal opportunities. A replacement can earn credit even when batch alone wins. The fifth step discounts only the selected qualified or unchanged expenditure. Conditional trials and unpriced rows cannot increase qualified savings. Tests also check repeated execution and JSON round trips.
 
+## AI intake boundary
+
+`tests/unit/intake.test.ts` exercises the exported POST handler, injected admission guards and mocked Gemini transport. Fetch is stubbed before each test. Tests cover streamed limits and cancellation, content types, validation, disabled and unguarded dispatch, strict draft parsing, provenance, prompt separation, safe errors and timeout handling. Run `npm test -- tests/unit/intake.test.ts` for these checks. No real credentials or external services are used.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
 
-After AI intake is implemented, add schema tests for malformed and oversized responses, missing units, unknown models, invented prices, extra keys and prompt-injection text. Verify that invalid output cannot reach calculation without review. Add database reservation and replay tests with the backend. The assignment's AI validation and database test requirements remain open.
+Task 17 should extend schema coverage to missing units, ambiguous quantities, conflicting evidence and additional adversarial descriptions. Verify that invalid output cannot reach calculation without review. Add database reservation and replay tests with the backend. Real extraction accuracy, the review interface and persistent safeguards remain untested.
