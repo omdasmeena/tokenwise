@@ -7,7 +7,8 @@ import { useWorkloadDraft } from "@/hooks/useWorkloadDraft";
 import { WorkloadRow } from "./WorkloadRow";
 import { Icon } from "@/components/ui/Icon";
 
-import { calculateBaseline, type Baseline } from "@/domain/cost/baseline";
+import { estimate as optimize, type Estimate } from "@/domain/cost/estimate";
+import { Assumptions, OptimizationResults, readReviews } from "./Optimization";
 import { BaselineResults } from "./BaselineResults";
 
 const fieldNames: Record<keyof WorkloadDraft, string> = {
@@ -20,7 +21,7 @@ const fieldNames: Record<keyof WorkloadDraft, string> = {
 export function Estimator({ options }: { options: ModelOption[] }) {
   const { rows, add, edit, remove, status, warning, reset, retry, replace } = useWorkloadDraft(options);
   const [review, setReview] = useState(false);
-  type Outcome = { rows: typeof rows } & ({ report: Baseline } | { error: string });
+  type Outcome = { rows: typeof rows } & ({ report: Estimate } | { error: string });
   const [estimate, setEstimate] = useState<Outcome | null>(null);
   // Draft edits and resets replace the array. Discard the obsolete outcome
   // during render so reverting an edit cannot resurrect a previous estimate.
@@ -31,12 +32,14 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       document.getElementById("report" in estimate ? "baseline" : "calculation-error")?.focus();
   }, [estimate, rows]);
 
-  function calculate() {
+  function calculate(event: React.MouseEvent<HTMLButtonElement>) {
     try {
       // Read UTC at click time. Future server reports must establish or
       // validate their own date independently of the browser clock.
       const date = new Date().toISOString().slice(0, 10);
-      const report = calculateBaseline(rows, date);
+      const form = event.currentTarget.form;
+      if (!form) throw new Error("Missing estimator form");
+      const report = optimize(rows, date, readReviews(form, rows));
       setEstimate(report.status === "invalid" ? { rows, error: report.message } : { rows, report });
     } catch (error) {
       if (process.env.NODE_ENV === "development") console.error("Baseline calculation failed", error);
@@ -132,8 +135,14 @@ export function Estimator({ options }: { options: ModelOption[] }) {
         </div>}
         <div className="grid gap-5">
           {rows.map((row, index) => (
-            <WorkloadRow key={row.id} row={row} errors={errors[index]} review={review} number={index + 1} options={options} edit={edit(row.id)}
-              remove={rows.length === 1 ? undefined : () => remove(row.id)} />
+            <div key={row.id} className="grid min-w-0 gap-2">
+              <WorkloadRow row={row} errors={errors[index]} review={review} number={index + 1} options={options} edit={edit(row.id)}
+                remove={rows.length === 1 ? undefined : () => remove(row.id)} />
+              <Assumptions key={JSON.stringify([row.task, row.provider, row.model, row.quality,
+                row.allowAlternative, row.monthlyRequests, row.inputTokens, row.outputTokens,
+                row.batchEligible, row.repeatedPrefix])}
+                row={row} number={index + 1} invalidate={() => setEstimate(null)} />
+            </div>
           ))}
         </div>
         <div className="actions">
@@ -146,11 +155,14 @@ export function Estimator({ options }: { options: ModelOption[] }) {
             <button type="button" className="calculate enabled:bg-violet-700! enabled:text-white! enabled:hover:bg-violet-800!" onClick={calculate} disabled={!ready || !result.success} aria-describedby="engine-note">
               Calculate baseline cost <Icon name="arrow" />
             </button>
-            <p className="hint" id="engine-note">{result.success ? "Standard rates without discounts" : "Complete all workloads to calculate"}</p>
+            <p className="hint" id="engine-note">{result.success ? "Includes optimization estimates below" : "Complete all workloads to calculate"}</p>
           </div>
         </div>
       </fieldset>
-      {estimate?.rows === rows && ("report" in estimate ? <BaselineResults report={estimate.report} /> :
+      {estimate?.rows === rows && ("report" in estimate ? <>
+        <BaselineResults report={estimate.report.report} />
+        <OptimizationResults result={estimate.report} />
+      </> :
         <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{estimate.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
     </form>

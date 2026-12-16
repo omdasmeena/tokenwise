@@ -22,7 +22,7 @@ function unavailable(reason: Reason) {
 }
 
 // Tariffs inherit snapshot units. Fail closed if a more specific override conflicts.
-function supportedUnits(value: object) {
+export function supportedUnits(value: object) {
   return (!("currency" in value) || value.currency === "USD") &&
     (!("unit" in value) || value.unit === "million tokens");
 }

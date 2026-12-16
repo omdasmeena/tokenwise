@@ -62,3 +62,40 @@ export function headlineUsd(min: Decimal, max: Decimal) {
     text: format(min, low) + (distinct ? " to " + format(max, high) : ""),
   };
 }
+
+export function subtractUsd(a: Decimal, b: Decimal): Decimal {
+  const { x, y, scale } = align(a, b);
+  if (x < y) throw new RangeError("Unsigned difference would be negative");
+  return render(x - y, scale);
+}
+
+export function multiply(a: Decimal, b: Decimal): Decimal {
+  const left = parts(a);
+  const right = parts(b);
+  return render(left.units * right.units, left.scale + right.scale);
+}
+
+// Keep losses separate from unsigned tariff values.
+export function savings(before: Decimal, after: Decimal) {
+  const loss = compareUsd(before, after) < 0;
+  const amount = loss ? subtractUsd(after, before) : subtractUsd(before, after);
+  const { x, y } = align(amount, before);
+  // Exact rational percent, with a separate half-up display in hundredths.
+  const numerator = x * BigInt(100);
+  const sign = loss ? "-" : "";
+  return {
+    usd: sign + amount, amount, loss,
+    percent: y === BigInt(0) ? null : {
+      numerator: sign + numerator, denominator: String(y),
+      display: sign + render((numerator * BigInt(100) + y / BigInt(2)) / y, 2),
+    },
+  };
+}
+
+// Floor each eligible share. All residual units stay ordinary / primary.
+export function share(count: bigint, percent: Decimal) {
+  const { units, scale } = parts(percent);
+  const divisor = BigInt(100) * BigInt(10) ** BigInt(scale);
+  if (count < BigInt(0) || units > divisor) throw new RangeError("Invalid allocation");
+  return count * units / divisor;
+}

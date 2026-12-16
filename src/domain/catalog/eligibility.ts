@@ -212,29 +212,36 @@ export type Request = Usage & {
 };
 
 
-function decision(r: Request) {
+function decision(r: Request, scenario?: "routing" | "replacement") {
   if (!isModelId(r?.id) || !isModelId(r.baseline)) return "invalid-model";
   if (!isTask(r.task)) return "invalid-task";
   if (typeof r.quality !== "string" || !Object.prototype.hasOwnProperty.call(floors, r.quality))
     return "invalid-quality";
-  if (r.id === r.baseline) return "same-model";
-  if (r.scopeMatches !== true) return "scope-mismatch";
+  if (scenario !== "routing" && r.id === r.baseline) return "same-model";
+  if (!scenario && r.scopeMatches !== true) return "scope-mismatch";
   const result = checkPricing(r);
   if (!result.ok) return result.reason;
   const evidence = evidenceFor(r.id, r.task);
   if (evidence.status === "ineligible") return "insufficient-evidence";
   if (evidence.grade && grades[evidence.grade] < floors[r.quality]) return "below-quality-floor";
   if (evidence.status !== "qualified" || !evidence.grade) return "evaluation-required";
+  if (r.scopeMatches !== true) return "evaluation-required";
   if (r.effort !== evidence.effort || r.mode !== "standard" || r.cache || r.longDecode)
     return "settings-mismatch";
   return "qualified";
 }
 
-export function checkRecommendation(request: Request) {
-  const reason = decision(request);
+// Trial discovery checks the floor and evidence before treating unknown
+// scope as conditional. Ordinary recommendation requests still reject it.
+export function checkDestination(request: Request, scenario?: "routing" | "replacement") {
+  const reason = decision(request, scenario);
   const status: Status = reason === "qualified" ? "qualified" :
     reason === "settings-mismatch" || reason === "evaluation-required" ? "conditional" : "ineligible";
   return { status, reason, eligibleForQualifiedSavings: status === "qualified" };
+}
+
+export function checkRecommendation(request: Request) {
+  return checkDestination(request);
 }
 
 export function recommendationStatus(request: Request): Status {
