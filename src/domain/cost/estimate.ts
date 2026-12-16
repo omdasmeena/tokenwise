@@ -40,7 +40,15 @@ export function estimate(input: unknown, date: string, reviews: Readonly<Record<
   const priced = results.filter(r => r.status === "priced");
   const baseline = sumCosts(priced.map(r => r.baseline.costs));
   const optimized = sumCosts(priced.map(r => r.selected.costs));
-  const summary = { baseline, optimized, savings: delta(baseline, optimized), priced: priced.length };
+  // Aggregate the already discounted endpoints. Never discount the sum again.
+  const final = sumCosts(priced.map(r => r.waterfall[r.waterfall.length - 1].after));
+  const summary = {
+    baseline, optimized, savings: delta(baseline, optimized), priced: priced.length,
+    commitment: {
+      hypothetical: true, final, additional: delta(optimized, final),
+      totalSavings: delta(baseline, final),
+    },
+  };
   return { status: "estimated", report, results,
     total: priced.length === rows.length ? summary : null,
     subtotal: priced.length && priced.length < rows.length ? summary : null,

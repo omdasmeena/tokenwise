@@ -109,6 +109,44 @@ function Details({ plan }: { plan: Plan }) {
   </>;
 }
 
+function Commitment({ summary, partial }: {
+  summary: NonNullable<Estimate["total"]>; partial: boolean;
+}) {
+  const { baseline, optimized, commitment } = summary;
+  const ranged = baseline.offPeak !== baseline.peak || optimized.offPeak !== optimized.peak;
+  return <div className="mt-4 border-t border-teal-200 pt-4">
+    <h3 className="font-semibold">Hypothetical Meterline commitment{partial && " · Priced subtotal only"}</h3>
+    <p className="mt-1 text-sm">Assumes 20% off remaining qualified and unchanged spend, including eligible batch pricing.
+      This fictional scenario does not enroll you or confirm that discounts can be combined.</p>
+    <div className="mt-3 grid gap-3 md:grid-cols-2">
+      {periods.map(period => {
+        if (!ranged && period === "peak") return null;
+        const total = commitment.totalSavings[period];
+        return <div key={period} className="min-w-0 rounded-lg bg-white p-3 text-sm">
+          {ranged && <h4 className="mb-2 font-semibold">{period === "peak" ? "All peak" : "All off-peak"}</h4>}
+          <dl className="space-y-2">
+            {([
+              ["Original monthly baseline", baseline[period]],
+              ["Before commitment", optimized[period]],
+              ["Additional 20% savings", commitment.additional[period].amount],
+              ["With commitment", commitment.final[period]],
+              ["Total monthly savings", total.amount],
+            ] as const).map(([label, value]) =>
+              <div key={label} className="flex flex-wrap justify-between gap-x-3">
+                <dt>{label}</dt>
+                <dd className="min-w-0 font-semibold">{value.split(".")[1]?.length > 2 ?
+                  "$" + value : headlineUsd(value, value).text}</dd>
+              </div>)}
+            {total.percent && <div className="flex flex-wrap justify-between gap-x-3">
+              <dt>Total savings rate</dt><dd className="font-semibold">{total.percent.display}%</dd>
+            </div>}
+          </dl>
+        </div>;
+      })}
+    </div>
+  </div>;
+}
+
 export function OptimizationResults({ result }: { result: Estimate }) {
   const summary = result.total ?? result.subtotal;
   return <section aria-labelledby="optimization" className="mt-6 space-y-4 wrap-anywhere rounded-2xl border border-slate-200 bg-white p-5 tabular-nums">
@@ -117,7 +155,9 @@ export function OptimizationResults({ result }: { result: Estimate }) {
     {summary ? <div className="rounded-xl bg-teal-50 p-4">
       <h3 className="font-semibold">{result.total ? "Qualified plans and unchanged workloads" :
         "Partial subtotal · " + summary.priced + " priced workloads only"}</h3>
+      <p className="mt-2 text-sm font-medium">Without commitment</p>
       <Comparison baseline={summary.baseline} optimized={summary.optimized} />
+      <Commitment summary={summary} partial={!!result.subtotal} />
     </div> : <p>No priced workloads. Savings unavailable.</p>}
     {result.results.map((item, i) => <div key={item.id} className="border-t border-slate-200 pt-4 text-sm">
       <h3 className="font-semibold">Workload {i + 1}</h3>
@@ -156,8 +196,8 @@ export function OptimizationResults({ result }: { result: Estimate }) {
           <summary className="cursor-pointer text-violet-800">Marginal savings opportunities and exclusions</summary>
           <p className="hint">Each step measures the change in the best qualified cost as another strategy becomes available.
             The winner can change, so a step may earn credit even if the selected plan omits it.
-            Only the combined difference describes the selected plan’s savings. Exact USD, off-peak / peak.</p>
-          {item.waterfall.map(step => <p key={step.stage}>{step.stage} · {step.savings.offPeak.usd} / {step.savings.peak.usd}</p>)}
+            The first four steps reconcile to the selected plan. The last step adds hypothetical savings only. Exact USD, off-peak / peak.</p>
+          {item.waterfall.map(step => <p key={step.stage}>{step.stage === "commitment" ? "Hypothetical commitment" : step.stage} · {step.savings.offPeak.usd} / {step.savings.peak.usd}</p>)}
           <ul className="mt-2 space-y-1">{item.exclusions.map(e =>
             <li key={e.id + e.code}>{e.id} · {e.code} · {e.message}</li>)}</ul>
         </details>
