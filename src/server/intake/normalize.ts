@@ -1,9 +1,29 @@
 import { extraction, fieldKeys, type IntakeField, type Source } from "@/contracts/intake";
-import { isModelId, models } from "@/domain/catalog/models";
+import { models, type ModelId } from "@/domain/catalog/models";
+import { verifyQuantities } from "./quantities";
 import { outputBytes } from "./body";
 import { IntakeError } from "./errors";
 
 const providers = [...new Set(Object.values(models).map(m => m.provider))];
+
+function identity(value: string) {
+  return value.trim().toLowerCase().replace(/[-_ ]+/g, " ");
+}
+
+function lookup(value: string | null): ModelId | null {
+  if (!value) return null;
+  const matches = Object.values(models).filter(m =>
+    [m.id, m.name].some(alias => identity(alias) === identity(value)));
+  return matches.length === 1 ? matches[0].id : null;
+}
+
+function mentions(text: string, id: ModelId) {
+  const source = text.toLowerCase();
+  return [id, models[id].name].some(alias => {
+    const literal = identity(alias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp("(?<![\\w/-])" + literal.replaceAll(" ", "[-_ ]+") + "(?![\\w/-]|\\.\\d)").test(source);
+  });
+}
 
 function invalid(): never {
   throw new IntakeError("invalid_output");
@@ -17,15 +37,11 @@ export function normalize(text: string, description: string) {
   const result = extraction.safeParse(raw);
   if (!result.success) invalid();
 
-  // A lexical cross-check, not a claim that units or field mappings are correct.
-  // Match a complete numeric token before removing thousands separators.
-  // In particular "1,000" is not evidence for either 1 or 0.
-  const numbers = new Set<string>();
-  for (const token of description.match(/(?<![\w.$-])\d+(?:[.,]\d+)*(?!\w)/g) ?? []) {
-    if (/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(token))
-      numbers.add(token.replaceAll(",", "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
-  }
-  const workloads = result.data.workloads.map(({ inferred, ...fields }) => {
+  const rows = result.data.workloads;
+  const segments = description.split(/(?:[.!?;]\s+|\n+)/).filter(Boolean);
+  const workloads = rows.map(({ inferred, ...fields }) => {
+    if (new Set(inferred).size !== inferred.length || inferred.some(key => fields[key] === null)) invalid();
+    const derived = new Set<string>(inferred);
     const warnings: string[] = [];
     const { inputTokens, outputTokens } = fields;
     if (inputTokens === 0 && outputTokens === 0) invalid();
@@ -34,7 +50,7 @@ export function normalize(text: string, description: string) {
 
     const provider = providers.find(p => p === fields.provider) ?? null;
     if (fields.provider !== null && !provider) warnings.push("unknown_provider");
-    let model = isModelId(fields.model) ? fields.model : null;
+    let model = lookup(fields.model);
     if (fields.model !== null && !model) warnings.push("unknown_model");
     if (model && models[model].availability === "preview") {
       model = null;
@@ -50,20 +66,33 @@ export function normalize(text: string, description: string) {
     if (provider === "Together AI" || (model && models[model].provider === "Together AI"))
       warnings.push("alternative_opt_in_required");
 
-    for (const key of ["monthlyRequests", "inputTokens", "outputTokens", "repeatedPrefix", "batchEligible"] as const) {
-      const value = fields[key];
-      if (value !== null && !numbers.has(String(value))) {
-        fields[key] = null;
-        warnings.push("unconfirmed_" + key);
-      }
+    // Separate clearly anchored sentences; otherwise avoid guessing how to
+    // distribute a shared count or conflicting values between rows.
+    const local = rows.length > 1 ? segments.filter(s =>
+      (fields.name && s.includes(fields.name)) || (model && mentions(s, model))) : [];
+    const evidence = local.length === 1 ? local[0] : description;
+    if (model && !mentions(evidence, model)) {
+      model = null;
+      if (!warnings.length) warnings.push("verify_model_identity");
     }
+    if (fields.quality && (!evidence.includes(fields.quality) || derived.has("quality"))) {
+      fields.quality = null;
+      warnings.push("confirm_quality_requirement");
+    }
+    const combined = rows.length > 1 && /\b(combined|across|in total)\b/i.test(evidence);
+    if (combined && fields.monthlyRequests !== null) {
+      fields.monthlyRequests = null;
+      warnings.push("supply_per_workload_volume");
+    }
+    verifyQuantities(evidence, fields, derived, warnings);
     const values = { ...fields, provider, model };
     const provenance = {} as Record<IntakeField, Source>;
     for (const key of fieldKeys) {
       const value = values[key];
       provenance[key] = value === null ? "missing" :
-        inferred.includes(key) || (typeof value === "string" && !description.includes(value)) ? "inferred" : "explicit";
+        derived.has(key) || (typeof value === "string" && !evidence.includes(value)) ? "inferred" : "explicit";
     }
+    if (fieldKeys.every(key => values[key] === null)) warnings.push("clarify_or_split_workloads");
     return { values, provenance, warnings };
   });
   return { reviewRequired: true, workloads } as const;

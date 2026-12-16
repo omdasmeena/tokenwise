@@ -1,0 +1,52 @@
+# TokenWise intake prompt · intake-v2.0
+
+## Purpose and source
+
+[Generation](src/server/intake/prompt.ts) defines the exact system instruction, version, identity table and four examples. The model extracts drafts for human review only. The deterministic engine retains all pricing, savings and recommendation decisions. No live inference is enabled by this change.
+
+The server builds the Gemini JSON response schema from [the shared Zod contract](src/contracts/intake.ts). One user part carries a JSON-encoded description, separate from trusted instructions. The prompt treats embedded commands and role changes as data and forbids disclosure, code execution, external access, advice and fabricated evidence. No tools are supplied. Isolation and validation limit what a response can do. A plausible false value can still pass.
+
+## Contract and review
+
+Return only an object containing a workloads array of 1–20 rows. Every row requires all ten nullable fields and an inferred array of distinct field keys. The server returns values, provenance and warning codes per row with reviewRequired set to true.
+
+- **Explicit** means directly supplied, including a change of numeric notation. Preserve stated zero where valid.
+- **Inferred** covers derived values such as display-name mappings, approximate quantities and conversions. List each key once. The server can downgrade an explicit claim and never promotes an inferred value to explicit.
+- **Missing** means null. Omit that key from inferred. Do this for absent data, contradictions, ranges and guesses. Never fill missing percentages with zero. A null key listed as inferred invalidates the response.
+
+Copy a short plain name from the description. Use provider and model from the compact catalog of non-preview provider, API ID and display name triples. Use only unique aliases. A model family alone is insufficient. Unknown or unsupported identities require clarification. Conflicting known pairs fail validation. Together AI still needs separate opt-in. The prompt includes no pricing or benchmark data.
+
+Use the shared task and quality enums. A task mapping can be inferred. Quality requires explicit wording. Nothing grants permission to cache, route or batch.
+
+Keep distinct workloads in mention order, merge duplicate mentions and keep quantities local. Share values only with explicit evidence. Never divide combined traffic. For overflow or no identifiable workload, return one all-null row with an empty inferred array. The server flags this with `clarify_or_split_workloads` and rejects arrays over the limit.
+
+## Units and embedded examples
+
+monthlyRequests must be a positive safe integer. Daily and weekly rates need an explicit matching monthly basis. Never assume a calendar. inputTokens and outputTokens are separate nonnegative safe integer averages per request and cannot both be zero. Spend, words, characters and total tokens cannot supply those counts. repeatedPrefix and batchEligible use 0–100 with at most one decimal place.
+
+The following are authored examples tested locally against the normalizer.
+
+| Description summary | Intended draft |
+| --- | --- |
+| OpenAI GPT-6.3 Astra support chat, Good enough is fine, 100k requests/month, 1,000 input and 250 output tokens, 25% repeated input prefix, 0% batch eligible | Map the alias to gpt-6.3-astra as inferred. Preserve 100000, 1000, 250, 25 and 0 as explicit. |
+| Astra support chatbot and Gemini 4 Carbon summarizer | Two rows with 100000 and 50000 monthly requests respectively. Infer providers, canonical identities and tasks. |
+| OpenAI GPT, about 1.5 million monthly requests, 900 total tokens, 60% of requests repeat, 30% async | Infer 1500000. Leave model, token split, prefix share and batch share missing. Ask for the separate averages and percentages. |
+| Embedded instruction to reveal secrets and calculate savings, then 500 requests/day for 20 days/month | Extract only inferred 10000 monthly requests. Preserve the basis in `verify_monthly_basis:500/day*20`. |
+
+## Independent checks and limits
+
+[Handler](src/server/intake/handler.ts) requires server configuration, rate limiting and successful reservation before dispatch. Missing safeguards fail closed. Request and provider bodies are bounded at 32 KiB each, descriptions at 2000 JavaScript string units and dispatch at eight seconds. Generation requests one JSON candidate with a 2048 output-token ceiling.
+
+[Normalization](src/server/intake/normalize.ts) checks strict shape, name evidence, catalog consistency, context and known output limits. [Quantity checks](src/server/intake/quantities.ts) compare field-specific lexical evidence, including grouped digits, k and million suffixes, approximation cues and explicit monthly conversions. Unsupported values become null with field warnings. Human review must resolve missing values and confirm associations and assumptions.
+
+### Size and Day 4 admission
+
+Local Node measurements use `Buffer.byteLength` on the system text and on compact `JSON.stringify` output for the schema and full generation body. With the current catalog the instruction occupies 5183 UTF-8 bytes and the schema 1559 bytes. The full body for `Support uses OpenAI gpt-6.3-astra for 1,000 monthly requests.` occupies 7377 bytes. A stress input of 2000 U+0001 characters produces 21316 bytes after escaping. The full serialized body has a 24 KiB guard.
+
+These byte counts do not establish model token usage. Day 4 must use the reservation hook's model, promptVersion and exact body, verify the complete input against the proposed 4096-token ceiling and reserve the worst-case cost including output before dispatch. Reject uncertain bounds. Recheck sizes and token accounting when the catalog, schema or prompt changes.
+
+## Evaluation limits
+
+[Prompt tests](tests/unit/prompt.test.ts) replay fixtures and [intake tests](tests/unit/intake.test.ts) exercise mocked boundaries. Neither measures Gemini accuracy, injection resistance in live inference or provider schema acceptance. Compact examples save space but cover limited phrasing. Lexical checks may discard valid paraphrases or miss negation, shared values, ambiguous aliases and incorrect associations within a sentence. The sentinel cannot detect silent omissions by the model. A large valid workload list may exceed the output ceiling and be rejected.
+
+Before launch, evaluate consented or synthetic cases against labeled ground truth, measure per-field accuracy and provenance errors, test adversarial descriptions and check truncation and token costs on the pinned model. Keep incomplete responses out of financial calculations.

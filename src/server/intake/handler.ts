@@ -4,14 +4,14 @@ import { description } from "./body";
 import { failure, IntakeError, reply } from "./errors";
 import { gemini, type Provider } from "./gemini";
 import { normalize } from "./normalize";
-import { generation } from "./prompt";
+import { generation, promptVersion } from "./prompt";
 
 // Only trusted server code can supply these dependencies. Day 4 must
 // verify the complete token bound and commit a reservation before dispatch.
 export type Safeguards = {
   rateLimit(request: Request): Promise<boolean>;
   reserve(input: { requestId: string; model: string; body: ReturnType<typeof generation>;
-    maxInputTokens: number }): Promise<boolean>;
+    promptVersion: string; maxInputTokens: number }): Promise<boolean>;
 };
 
 async function dispatch(provider: Provider, config: ReturnType<typeof intakeConfig>,
@@ -46,7 +46,7 @@ export async function handleIntake(request: Request, guards?: Safeguards, provid
     const body = generation(text);
     try {
       if (await guards.rateLimit(request) !== true) throw new IntakeError("rate_limited");
-      if (await guards.reserve({ requestId, model: config.model, body, maxInputTokens: 4096 }) !== true)
+      if (await guards.reserve({ requestId, model: config.model, body, promptVersion, maxInputTokens: 4096 }) !== true)
         throw new IntakeError("budget_exhausted");
     } catch (error) {
       throw error instanceof IntakeError ? error : new IntakeError("safeguards_unavailable");
