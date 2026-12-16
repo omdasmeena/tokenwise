@@ -101,6 +101,16 @@ PGlite verifies one session only. Before release race independent connections on
 
 For production browser checks intercept /api/leads with controlled responses at 320, 390, 768 and 1280 px. Check both forms, email and consent validity, keyboard submission, duplicate prevention, retry key reuse, 422 and 503 recovery, generic confirmation, preserved results, storage privacy, overflow and console errors. Mocked acceptance proves no hosted persistence.
 
+## Report email verification
+
+Run `npm test -- tests/unit/email.test.ts` with mock transport and repository only. The tests cover configuration, origin and slug safety, HTML escaping, financial precision and coverage, provider rejection, cancellation, uncertain outcomes, replay, failed finalization and the closed production gate. No API key or live provider is needed.
+
+Apply all three migrations in order on the empty disposable PostgreSQL instance. Run `psql -X -v ON_ERROR_STOP=1 -f tests/integration/email.sql` as migration owner in addition to the foundation and lead scripts. The email script rolls back fixtures and checks ACLs, absent links, invalid consent, revoked reports, unique dispatch identity, lifecycle constraints, replay, rollback and lead preservation. Never use customer data or a live project.
+
+PGlite exercises a single session. Mocked overlapping calls cannot prove database concurrency. Before activation, race two connections claiming one pending lead and require one claimed payload, one status-only response and one persisted dispatch. Verify the losing claim recovers after winner rollback. Test hosted PostgREST separately on a disposable project.
+
+For browser regression use production builds with mocked lead responses at 320, 390, 768 and 1280 px. Check keyboard focus, saved results, default no-email confirmation, pending, failed, unknown and provider acceptance without inbox claims. These future status fixtures do not represent live publication. Follow the [operator instructions](README.md#transactional-report-email) before any separately authorized live test.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.

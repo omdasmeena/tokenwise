@@ -85,7 +85,7 @@ See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `G
 
 ## Supabase database foundation
 
-Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. It supports a non-mutating connection check and a restricted lead RPC.
+Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. It supports a non-mutating connection check and restricted lead and report email RPCs.
 
 ### Set up a hosted development project
 
@@ -163,7 +163,32 @@ After separate approval, run [the lead migration](supabase/migrations/2026121709
 
 One transaction claims the request key, writes a private 24-hour estimate and records contact, purpose and versioned consent with server time. A random owner secret is hashed and discarded. The request UUID scopes one anonymous submission, with a domain-separated session digest and a separate normalized payload digest. Keep keys for 24 hours and purge expired keys and estimates operationally. Unpurged keys still deduplicate. Active alerts use the normalized email index. A duplicate keeps the original record untouched and discards the unused estimate. Separate inquiry keys allow repeat inquiries.
 
-Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 owns transitions from not_requested and provider confirmation. Task 25 must establish independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
+Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 adds gated report email infrastructure. Task 25 must establish independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
+
+## Transactional report email
+
+**Disabled by default.** The production dispatcher denies admission regardless of environment variables. No public send endpoint exists. No Resend account, domain verification or live delivery is assumed. Current Meterline and alert submissions keep email_status at not_requested.
+
+### Operator setup before activation
+
+1. After separate approval apply [the report email migration](supabase/migrations/20261217110000_report_email.sql) once after the foundation and lead migrations. Check for preexisting dispatches or duplicate report requests first. Reconcile any historical records before adding constraints. Only service_role among API roles may execute the claim and finish functions. No direct table access is added.
+2. Verify a sending domain with Resend using its DNS instructions. Create a sending-only key restricted to that domain. Store RESEND_API_KEY and RESEND_FROM (one bare verified-domain mailbox) in server secrets. The [resend.dev testing domain](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) restricts recipients to your own account email. Use mocks for routine verification.
+3. Set APP_BASE_URL to the canonical lowercase HTTPS origin without credentials, port, path, query or fragment. Use separate credentials per environment. Never derive links from request headers or accept sender, subject, body, recipient or URL overrides.
+4. Keep REPORT_EMAIL_ENABLED=false and AI_INTAKE_ENABLED=false. Before email activation, Task 25 must publish real reports and Task 27 must authorize lead writes, enforce persistent IP and recipient limits and supply a reviewed admission guard. The flag alone cannot authorize a send. Retain a kill switch.
+
+### Task 25 handoff
+
+After ownership verification and explicit consent to share the exact preview and receive its transactional email, atomically save the report and one active save_report lead. Store the same estimate ID, report slug and preview digest (email_preview_digest), consent timestamp, consent_version `save_report-email-v1` and pending email status. Reuse the lead on replay. Never infer marketing permission. Call dispatchReport with the persisted lead UUID only after commit. Return the saved URL independently of email and expose only the sanitized emailStatus to the authorized UI.
+
+The claim locks the lead and requires matching unexpired records, an unrevoked publication, matching preview consent, version metadata and matching private financial totals. Claim promptly before the private estimate expires. Ineligible associations cannot dispatch. The server validates the public snapshot again and generates responsive HTML and text using the configured origin and /r/[slug]. Monthly savings compare baseline to qualified spend before commitment. Partial coverage is labeled. Matched pricing scenarios remain separate. Conditional trials are excluded. Provider metadata, contacts and private estimates stay out of the public projection.
+
+### Dispatch and recovery
+
+The claim transaction moves pending to sending once, generating a unique dispatch UUID. Only the winner receives the message inputs. A separate transaction records accepted with a provider ID, failed for definite rejection or local validation failure, or unknown for network ambiguity. Acceptance does not confirm inbox delivery. No webhook tracking exists.
+
+The [Resend REST adapter](https://resend.com/docs/api-reference/emails/send-email) makes one POST with an eight-second timeout, no redirects and a bounded response. The [provider idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) is report/ followed by the dispatch UUID. Resend remembers keys for 24 hours. Database state blocks redispatch beyond that window. There is no exactly-once guarantee.
+
+A crash after claim or an unsuccessful final update may leave sending even if the provider accepted the message. Report status as uncertain and reconcile stale sending or unknown records manually against provider history. Never automatically reset or resend. A confirmed outcome can be recorded against the original sending dispatch. A report may expire or be revoked after claim, so Task 25 must check access again on every view. No external request runs inside a database transaction. Never log addresses, message bodies, credentials or provider responses.
 
 ## Testing
 

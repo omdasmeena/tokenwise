@@ -1,0 +1,53 @@
+import "server-only";
+import { z } from "zod";
+import { database } from "../db";
+import { emailConfig } from "../env";
+import { sendReport, type Outcome } from "./resend";
+import { reportEmail } from "./template";
+
+const state = z.enum(["not_requested", "pending", "sending", "accepted", "failed", "unknown"]);
+const claim = z.strictObject({
+  status: z.literal("claimed"), dispatch: z.uuid(), recipient: z.string(),
+  slug: z.string(), snapshot: z.unknown(),
+});
+
+type Dependencies = {
+  store: Pick<typeof database, "claimEmail" | "finishEmail">;
+  send: typeof sendReport;
+  admit: () => Promise<boolean>;
+};
+
+// Only call after the authorized report transaction commits. No public
+// caller or admission implementation exists until the safeguards are ready.
+export function createDispatcher({ store, send, admit }: Dependencies) {
+  return async (lead: string): Promise<z.infer<typeof state> | "disabled"> => {
+    if (!z.uuid().safeParse(lead).success) return "not_requested";
+    let config;
+    try {
+      if (process.env.REPORT_EMAIL_ENABLED !== "true" || !await admit()) return "disabled";
+      config = emailConfig();
+    } catch { return "disabled"; }
+
+    try {
+      const record = await store.claimEmail(lead);
+      const prior = z.strictObject({ status: state }).safeParse(record);
+      if (prior.success) return prior.data.status;
+      const { dispatch, recipient, slug, snapshot } = claim.parse(record);
+      let outcome: Outcome = { status: "failed" };
+      try {
+        z.email().max(254).parse(recipient);
+        const message = reportEmail(config.origin, slug, snapshot);
+        // Once dispatch begins, any exception is ambiguous.
+        outcome = { status: "unknown" };
+        outcome = await send(config, dispatch, recipient, message);
+      } catch {
+        // Do not log private inputs or provider exceptions.
+      }
+      const recorded = await store.finishEmail(dispatch, outcome.status,
+        outcome.status === "accepted" ? outcome.id : null);
+      return recorded ? outcome.status : "unknown";
+    } catch { return "unknown"; }
+  };
+}
+
+export const dispatchReport = createDispatcher({ store: database, send: sendReport, admit: async () => false });

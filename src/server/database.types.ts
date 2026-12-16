@@ -12,6 +12,11 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      claim_report_email: { Args: { p_lead: string }; Returns: unknown };
+      finish_report_email: {
+        Args: { p_dispatch: string; p_status: "accepted" | "failed" | "unknown"; p_provider: string | null };
+        Returns: boolean;
+      };
       capture_lead: { Args: LeadArgs; Returns: string };
     };
   };

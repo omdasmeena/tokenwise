@@ -1,3 +1,4 @@
+import { emailNotice } from "@/contracts/email";
 import { useRef, useState } from "react";
 import type { WorkloadDraft } from "@/contracts/workload";
 import type { Review } from "@/domain/cost/plans";
@@ -10,7 +11,7 @@ export function LeadForm({ purpose, context, efficient }: {
 }) {
   const meterline = purpose === "meterline";
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState("");
   const [error, setError] = useState("");
   const feedback = useRef<HTMLParagraphElement>(null);
   const pending = useRef(false);
@@ -44,7 +45,7 @@ export function LeadForm({ purpose, context, efficient }: {
       const data = await response.json();
       if (response.status === 200 && data?.code === "accepted") {
         retry.current = null;
-        setDone(true);
+        setDone(emailNotice(data.emailStatus));
       } else if (data?.code === "disabled") {
         setError("Registration is currently closed. Your estimate is still available.");
       } else if (response.status === 422 || response.status === 409) {
@@ -67,7 +68,7 @@ export function LeadForm({ purpose, context, efficient }: {
       "Estimated monthly savings with commitment exceed $1,000. Meterline is fictional and the discount is hypothetical." :
       efficient ? "No cheaper qualified plan was found before commitment." : "Estimated monthly savings are below $50."}</p>
     <p role="status" ref={feedback} tabIndex={-1} className={error ? "warning" : "text-sm"}>
-      {done ? "Request accepted. No email was sent." : busy ? "Submitting…" : error}
+      {done ? "Request accepted. " + done : busy ? "Submitting…" : error}
     </p>
     {!done && <form aria-labelledby="lead-title" onSubmit={submit}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">

@@ -22,6 +22,22 @@ function connect() {
 export function createDatabase(factory = connect) {
   let client: ReturnType<typeof connect> | undefined;
   return {
+    async claimEmail(id: string): Promise<unknown> {
+      try {
+        client ??= factory();
+        const { data, error } = await client.rpc("claim_report_email", { p_lead: id });
+        return error ? null : data;
+      } catch { return null; }
+    },
+    async finishEmail(dispatch: string, status: "accepted" | "failed" | "unknown", provider: string | null) {
+      try {
+        client ??= factory();
+        const { data, error } = await client.rpc("finish_report_email", {
+          p_dispatch: dispatch, p_status: status, p_provider: provider,
+        });
+        return !error && data === true;
+      } catch { return false; }
+    },
     async captureLead(args: LeadArgs): Promise<"accepted" | "conflict" | "unavailable"> {
       try {
         client ??= factory();

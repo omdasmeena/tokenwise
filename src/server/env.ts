@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { IntakeError } from "./intake/errors";
 
 export function intakeConfig() {
@@ -18,4 +19,20 @@ export function databaseConfig() {
       !key || !/^sb_secret_[A-Za-z0-9_-]{20,256}$/.test(key))
     throw new Error("Database configuration unavailable");
   return { url, key };
+}
+
+export function trustedOrigin(value: string) {
+  if (!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\/?$/.test(value)
+      || value.length > 262 || new URL(value).hostname.endsWith(".localhost"))
+    throw new Error("Invalid application origin");
+  return new URL(value).origin;
+}
+
+export function emailConfig() {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM;
+  if (!key || !/^re_[A-Za-z0-9_-]{16,256}$/.test(key) ||
+      !from || from.length > 254 || !z.email().safeParse(from).success)
+    throw new Error("Email configuration unavailable");
+  return { key, from, origin: trustedOrigin(process.env.APP_BASE_URL ?? "") };
 }
