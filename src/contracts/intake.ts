@@ -25,8 +25,25 @@ export const fieldKeys = fields.keyof().options;
 export const extraction = z.strictObject({
   workloads: z.array(fields.extend({
     inferred: z.array(fields.keyof()).max(fieldKeys.length),
-  })).min(1).max(maxWorkloads),
+  }).refine(row =>
+    new Set(row.inferred).size === row.inferred.length &&
+    row.inferred.every(key => row[key] !== null) &&
+    !(row.inputTokens === 0 && row.outputTokens === 0),
+  "Invalid inference or token pair")).min(1).max(maxWorkloads),
 });
 
 export type IntakeField = typeof fieldKeys[number];
-export type Source = "explicit" | "inferred" | "missing";
+const source = z.enum(["explicit", "inferred", "missing"]);
+export type Source = z.infer<typeof source>;
+
+// Only the server constructs provenance and warning codes.
+export const reviewDraft = z.strictObject({
+  reviewRequired: z.literal(true),
+  workloads: z.array(z.strictObject({
+    values: fields,
+    provenance: z.record(fields.keyof(), source),
+    warnings: z.array(z.string().min(1).max(96).regex(/^[a-zA-Z0-9_:/ *]+$/)).max(20),
+  }).refine(row => fieldKeys.every(key =>
+    (row.values[key] === null) === (row.provenance[key] === "missing"))))
+    .min(1).max(maxWorkloads),
+});

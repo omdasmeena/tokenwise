@@ -35,9 +35,19 @@ The following are authored examples tested locally against the normalizer.
 
 ## Independent checks and limits
 
-[Handler](src/server/intake/handler.ts) requires server configuration, rate limiting and successful reservation before dispatch. Missing safeguards fail closed. Request and provider bodies are bounded at 32 KiB each, descriptions at 2000 JavaScript string units and dispatch at eight seconds. Generation requests one JSON candidate with a 2048 output-token ceiling.
+[Handler](src/server/intake/handler.ts) requires server configuration, rate limiting and successful reservation before dispatch. Missing safeguards fail closed. Request and extracted JSON bodies are bounded at 32 KiB each and the Gemini envelope at 64 KiB, descriptions at 2000 JavaScript string units and dispatch at eight seconds. Generation requests one JSON candidate with a 2048 output-token ceiling.
 
 [Normalization](src/server/intake/normalize.ts) checks strict shape, name evidence, catalog consistency, context and known output limits. [Quantity checks](src/server/intake/quantities.ts) compare field-specific lexical evidence, including grouped digits, k and million suffixes, approximation cues and explicit monthly conversions. Unsupported values become null with field warnings. Human review must resolve missing values and confirm associations and assumptions.
+
+### Response validation
+
+The adapter accepts one STOP candidate with text parts and an optional model role. The joined text must contain one JSON document. Duplicate keys and prototype-related properties invalidate provider JSON at both layers. Extraction numbers use unsigned plain decimal notation with at most tenths precision. The server rejects exponent notation and lossy fractions before relying on parsed numbers.
+
+For multiple rows, the server prefers a unique sentence containing the workload label, falling back to model matching only for unnamed rows. Missing or ambiguous anchors can leave quantities unresolved. Shared sentences need explicit evidence such as “each”. These conservative checks may discard valid details across sentences.
+
+The server independently validates the final review draft. Every field needs a source, only null values may be missing, and each row allows at most 20 server warning codes of up to 96 characters. No warning grants consent or calculation eligibility. User review and the separate confirmed workload schema remain necessary.
+
+The provider schema exposes required nullable properties, enums and array bounds. Zod refinements such as inferred-key consistency and percentage precision still run locally. Acceptance of nullable unions, numeric constraints and other schema keywords by the pinned Gemini model requires a future live compatibility check.
 
 ### Size and Day 4 admission
 

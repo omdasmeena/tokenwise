@@ -44,8 +44,21 @@ The first four waterfall steps measure marginal opportunities. A replacement can
 
 `tests/unit/intake.test.ts` exercises the exported POST handler, injected admission guards and mocked Gemini transport. Fetch is stubbed before each test. Tests cover streamed limits and cancellation, content types, validation, disabled and unguarded dispatch, strict draft parsing, provenance, prompt separation, safe errors and timeout handling. Run `npm test -- tests/unit/intake.test.ts` for these checks. No real credentials or external services are used.
 
+### AI response validation and assignment mapping
+
+Run `npm test -- tests/unit/intake-schema.test.ts tests/unit/intake-provider.test.ts tests/unit/intake.test.ts tests/unit/prompt.test.ts` for the offline intake checks.
+
+| Assignment check | Permanent test and expected outcome |
+| --- | --- |
+| A · Architecture test 6 | `intake-provider.test.ts` test A passes a partial, multipart response through the handler and Gemini adapter with mocked fetch. The server preserves inferred and missing fields, requires review and returns neither calculation-ready rows nor calculation-ready values. |
+| B · Architecture test 7 | The same file's test B mixes valid and invalid rows. A wrong type, negative count, unsupported task, invalid inference, financial field, quality score or supplied warning rejects the entire response with a sanitized 502. |
+
+The transport suite also checks broken UTF-8, envelope and extraction limits, repeated keys, exponent underflow, rounding, conflicting candidates, incomplete generation, tool parts and Markdown wrappers. Only fetch and admission are simulated on this path. Production guard denial is covered separately in `intake.test.ts`.
+
+`intake-schema.test.ts` checks required nullable fields and enums in generated JSON Schema, direct Zod rejection of nonfinite numbers and coercion, strict metadata boundaries, exhaustive provenance, warning limits and review gating. It tests overlapping labels at 20 rows, overflow, swapped identities, shared counts, incomplete rows, context limits and alternative-host restrictions. `prompt.test.ts` replays the authored examples and checks grouped, abbreviated, conflicting, approximate and derived quantities. These tests establish local validation behavior only.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
 
-Task 17 should extend schema coverage to missing units, ambiguous quantities, conflicting evidence and additional adversarial descriptions. Verify that invalid output cannot reach calculation without review. Add database reservation and replay tests with the backend. Real extraction accuracy, the review interface and persistent safeguards remain untested.
+Add database reservation and replay tests with the backend. Real extraction accuracy, the review interface and persistent safeguards remain untested.

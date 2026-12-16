@@ -1,7 +1,7 @@
-import { extraction, fieldKeys, type IntakeField, type Source } from "@/contracts/intake";
+import { extraction, fieldKeys, reviewDraft, type IntakeField, type Source } from "@/contracts/intake";
 import { models, type ModelId } from "@/domain/catalog/models";
 import { verifyQuantities } from "./quantities";
-import { outputBytes } from "./body";
+import { outputBytes, providerJson } from "./body";
 import { IntakeError } from "./errors";
 
 const providers = [...new Set(Object.values(models).map(m => m.provider))];
@@ -25,6 +25,11 @@ function mentions(text: string, id: ModelId) {
   });
 }
 
+function hasLabel(text: string, name: string) {
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(?<![\\p{L}\\p{N}_])" + literal + "(?![\\p{L}\\p{N}_])", "u").test(text);
+}
+
 function invalid(): never {
   throw new IntakeError("invalid_output");
 }
@@ -33,20 +38,18 @@ export function normalize(text: string, description: string) {
   if (typeof text !== "string" || text.length > outputBytes ||
       Buffer.byteLength(text) > outputBytes) invalid();
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { invalid(); }
+  try { raw = providerJson(text, true); } catch { invalid(); }
   const result = extraction.safeParse(raw);
   if (!result.success) invalid();
 
   const rows = result.data.workloads;
   const segments = description.split(/(?:[.!?;]\s+|\n+)/).filter(Boolean);
-  const workloads = rows.map(({ inferred, ...fields }) => {
-    if (new Set(inferred).size !== inferred.length || inferred.some(key => fields[key] === null)) invalid();
+  const workloads = rows.map(({ inferred, ...fields }, index) => {
     const derived = new Set<string>(inferred);
     const warnings: string[] = [];
     const { inputTokens, outputTokens } = fields;
-    if (inputTokens === 0 && outputTokens === 0) invalid();
     if (fields.name !== null && (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(fields.name) ||
-        !description.includes(fields.name))) invalid();
+        !hasLabel(description, fields.name))) invalid();
 
     const provider = providers.find(p => p === fields.provider) ?? null;
     if (fields.provider !== null && !provider) warnings.push("unknown_provider");
@@ -68,10 +71,18 @@ export function normalize(text: string, description: string) {
 
     // Separate clearly anchored sentences; otherwise avoid guessing how to
     // distribute a shared count or conflicting values between rows.
-    const local = rows.length > 1 ? segments.filter(s =>
-      (fields.name && s.includes(fields.name)) || (model && mentions(s, model))) : [];
-    const evidence = local.length === 1 ? local[0] : description;
-    if (model && !mentions(evidence, model)) {
+    const named = fields.name;
+    const local = rows.length === 1 ? [description] : segments.filter(segment =>
+      named ? hasLabel(segment, named) : model && mentions(segment, model));
+    const anchor = local.length === 1 ? local[0] : "";
+    const shared = rows.some((other, otherIndex) => {
+      if (otherIndex === index) return false;
+      if (other.name) return other.name !== named && hasLabel(anchor, other.name);
+      const otherModel = lookup(other.model);
+      return otherModel && mentions(anchor, otherModel);
+    });
+    const evidence = rows.length > 1 && shared && !/\beach\b/i.test(anchor) ? "" : anchor;
+    if (model && !mentions(anchor, model)) {
       model = null;
       if (!warnings.length) warnings.push("verify_model_identity");
     }
@@ -95,5 +106,7 @@ export function normalize(text: string, description: string) {
     if (fieldKeys.every(key => values[key] === null)) warnings.push("clarify_or_split_workloads");
     return { values, provenance, warnings };
   });
-  return { reviewRequired: true, workloads } as const;
+  const draft = reviewDraft.safeParse({ reviewRequired: true, workloads });
+  if (!draft.success) invalid();
+  return draft.data;
 }

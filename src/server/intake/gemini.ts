@@ -8,6 +8,7 @@ const envelope = z.object({
   candidates: z.tuple([z.object({
     finishReason: z.literal("STOP"),
     content: z.object({
+      role: z.literal("model").optional(),
       parts: z.array(z.strictObject({
         text: z.string(), thought: z.literal(false).optional(), thoughtSignature: z.string().optional(),
       })).min(1).max(16),
