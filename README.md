@@ -37,6 +37,11 @@ LLM API expenses through intelligent, data-driven recommendations.
 
 Under active development.
 
+## Testing
+
+Run `npm test` for one pass or `npm run test:watch` during development.
+See [TESTS.md](TESTS.md) for setup, financial fixtures and coverage gaps.
+
 ## Development
 
 Built as part of the Credex Web Development Intern
