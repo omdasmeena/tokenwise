@@ -31,7 +31,7 @@ export function providerJson(text: string, extraction = false): unknown {
 }
 
 export async function readJson(message: Request | Response, limit: number, signal: AbortSignal,
-  side: "request" | "provider"): Promise<unknown> {
+  side: "request" | "provider", strictRequest = false): Promise<unknown> {
   const bad = new IntakeError(side === "request" ? "invalid_json" : "invalid_output");
   const large = new IntakeError(side === "request" ? "request_too_large" : "invalid_output");
   const length = message.headers.get("content-length");
@@ -57,7 +57,7 @@ export async function readJson(message: Request | Response, limit: number, signa
       size += chunk.value.byteLength;
     }
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size));
-    return side === "provider" ? providerJson(text) : JSON.parse(text);
+    return side === "provider" || strictRequest ? providerJson(text) : JSON.parse(text);
   } catch (error) {
     if (signal.aborted) throw signal.reason;
     throw error instanceof IntakeError ? error : bad;

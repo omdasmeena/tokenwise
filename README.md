@@ -49,7 +49,7 @@ Transient failures allow a user-initiated retry after any applicable server dela
 
 Calculate to compare current and qualified monthly costs and a separate hypothetical 20% Meterline commitment. Annual figures extrapolate twelve identical months. The waterfall shows marginal changes as strategies become available. Expand plan details for selected allocations, evidence and conditional trials. The expenditure chart uses selected plan charges before commitment.
 
-When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Signup and inquiries are not connected.
+When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Forms are connected to a test-only endpoint.
 
 ### Per-workload recommendations
 
@@ -85,7 +85,7 @@ See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `G
 
 ## Supabase database foundation
 
-Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. Its only operation today is a non-mutating connection check. No report, lead, sharing, email or budget endpoint is enabled.
+Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. It supports a non-mutating connection check and a restricted lead RPC.
 
 ### Set up a hosted development project
 
@@ -120,7 +120,7 @@ Check the URL, credential, migration, schema exposure and grants on failure. Do 
 
 ### Storage and access boundaries
 
-All tables use [row level security](https://supabase.com/docs/guides/database/postgres/row-level-security) with no client policies. The migration revokes default table access from PUBLIC, anon, authenticated and service_role. The secret uses service_role, which **bypasses RLS**. Ordinary grants still matter. The only application grant is SELECT on estimates.id for the probe. The SDK types expose only this column. Extend grants and types with each future repository. Restrict any future RPC execution explicitly. No custom database functions are installed.
+All tables use [row level security](https://supabase.com/docs/guides/database/postgres/row-level-security) with no client policies. The migration revokes default table access from PUBLIC, anon, authenticated and service_role. The secret uses service_role, which **bypasses RLS**. Ordinary grants still matter. The foundation grants SELECT on estimates.id for the probe. The lead migration separately grants execution of one function.
 
 - **estimates** keeps immutable private workloads and recomputed engine results with an owner token digest, expiry, evaluation date and snapshot, engine and catalog versions. `privateSnapshot` validates rows and reviews and computes the result locally. Supply server-controlled dates. Never accept browser-calculated totals. JSON money and aggregate token counts stay decimal strings.
 - **public_reports** stores a separate versioned projection, preview digest, expiry and revocation. Two independent UUIDv4 values supply 244 random bits for the default unique slug. One report can reference an estimate. Deleting an estimate preserves the report and clears its reference. No direct public reads or writes are granted.
@@ -133,6 +133,37 @@ All tables use [row level security](https://supabase.com/docs/guides/database/po
 SQL checks snapshot envelopes. The recursive public allowlist is enforced in application code by `publicSnapshotV1` in `src/server/reports/snapshot.ts`. Before granting writes, the future publisher must build from trusted server results, validate on write and read, reconcile amounts, verify ownership, show the exact preview and require consent tied to its digest. Use the same projection for every public surface. Allow only version/date metadata, numbered rows with catalog identities, request and token volumes, routing percentages, matched savings, totals and strategy changes. Exclude names, private IDs, free text, credentials and all contact data. Do not publish private JSON. Keep historical validators when versions change. No live sharing exists.
 
 The $5 daily cap is **not enforced by tables alone**. Task 27 must verify the full billable upper bound, apply persistent rate limits and lock the UTC day row in a transaction. Claim the request ID and reserve the ceiling-rounded amount only if reserved plus settled plus the bound stays within 5,000,000 micro-USD. Commit before dispatch. Recheck the UTC day and transition once to dispatched. Settle once under lock, transferring the reservation to actual charges or the full bound if uncertain. Release only provably undispatched work. Never retry ambiguous dispatches. Until these controls exist, the production route remains fail-closed.
+
+## Private lead capture
+
+Only complete results can show a form. Both matched pricing scenarios must agree on the savings band. Estimated monthly savings including hypothetical commitment above $1,000 qualify for a fictional Meterline inquiry. Below $50 or with no qualified improvement, offer price alerts. Efficiency takes precedence. Calculation never submits contact information.
+
+**Public writes are disabled.** Production always returns 503. For a controlled API test only, use an isolated development instance configured for a disposable Supabase project with both migrations. Supply a fresh random 32-byte lowercase hex LEAD_TEST_TOKEN in the server process and the matching Authorization bearer header in a private test client. Remove it afterward. Never put it in client code, browser storage, logs or a NEXT_PUBLIC variable. The dashboard sends no operator credential. Test its success path with mocked responses. Keep AI_INTAKE_ENABLED=false. Task 27 must replace the gate with persistent admission controls including per-IP and per-recipient limits before public signup.
+
+### POST /api/leads
+
+Send same-origin uncompressed application/json with Origin and a fresh UUIDv4 Idempotency-Key header. The streamed UTF-8 body is limited to 32 KiB. Use a strict object with these fields.
+
+| Field | Contract |
+| --- | --- |
+| email | Required, trimmed, lowercased, valid address up to 254 characters |
+| company, role | Optional, trimmed, 1–100 characters each |
+| spendBand | Optional self-reported monthly USD band from src/contracts/lead.ts |
+| purpose | meterline or price_alert |
+| consent | Explicitly checked, must equal purpose. One inquiry or ongoing alerts, never publishing |
+| workloads, reviews | Current manual rows and their reviewed assumptions keyed by workload ID |
+
+The server validates and recomputes the private snapshot for the UTC day, including catalog and engine versions. It rechecks the dashboard classification. Client amounts, IDs of existing estimates or reports, owner digests and extra fields are rejected. The lead stores exact numeric bounds from both matched baseline costs. Conditional trials stay outside qualified savings.
+
+Responses are no-store JSON with a single code. 200 accepted covers new and duplicate alerts. Errors include 400 invalid_json, 403 forbidden_origin, 408 timeout, 409 conflict, 413 request_too_large, 415 unsupported_media, 422 invalid_submission and 503 disabled or database_unavailable. Retry ambiguous failures with the same payload and key. The form remembers only the current attempt in memory. Reloading or starting a new inquiry can generate a new key.
+
+### Database and follow-up
+
+After separate approval, run [the lead migration](supabase/migrations/20261217090000_capture_lead.sql) once as migration owner after the foundation. Record it in migration history. Do not rerun the foundation. Verify only service_role can execute capture_lead among the API roles and that direct lead access remains denied. No table permissions or RLS policies change.
+
+One transaction claims the request key, writes a private 24-hour estimate and records contact, purpose and versioned consent with server time. A random owner secret is hashed and discarded. The request UUID scopes one anonymous submission, with a domain-separated session digest and a separate normalized payload digest. Keep keys for 24 hours and purge expired keys and estimates operationally. Unpurged keys still deduplicate. Active alerts use the normalized email index. A duplicate keeps the original record untouched and discards the unused estimate. Separate inquiry keys allow repeat inquiries.
+
+Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 owns transitions from not_requested and provider confirmation. Task 25 must establish independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
 
 ## Testing
 

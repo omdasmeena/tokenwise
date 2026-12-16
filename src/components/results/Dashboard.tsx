@@ -1,3 +1,4 @@
+import { LeadForm, type LeadContext } from "@/components/conversion/LeadForm";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Estimate } from "@/domain/cost/estimate";
@@ -76,19 +77,11 @@ function Overview({ data, partial }: { data: Dashboard; partial: boolean }) {
         : <p className="card">Expenditure components unavailable.</p>}
       <Figure title="Savings waterfall" kind="waterfall" marks={waterfall} partial={partial} />
     </div>
-    {data.message === "meterline" && <details className="card">
-      <summary className="cursor-pointer font-semibold text-violet-800">Explore Meterline committed capacity</summary>
-      <p className="mt-2 text-sm">Estimated monthly savings with commitment exceed $1,000.
-        Review utilization, discount eligibility and contract terms before committing. Inquiries are not open yet.</p>
-    </details>}
-    {(data.message === "alerts" || data.message === "efficient") && <p className="card text-sm">
-      {data.message === "efficient" ? "No cheaper qualified plan was found before commitment." :
-        "Estimated monthly savings are below $50."} Watch for lower rates. Price alert signup is coming soon.
-    </p>}
+
   </>;
 }
 
-export function ResultsDashboard({ result }: { result: Estimate }) {
+export function ResultsDashboard({ result, context }: { result: Estimate; context: LeadContext }) {
   const [period, setPeriod] = useState<Period>("offPeak");
   const ranged = variable(result);
   const selected = ranged ? period : "offPeak";
@@ -115,6 +108,9 @@ export function ResultsDashboard({ result }: { result: Estimate }) {
       Switch scenarios to compare matched costs. Actual usage timing is unknown.</p>}
     {data ? <Overview data={data} partial={partial} /> :
       <p className="warning">No verified expenditure or savings total is available. Check the model restrictions below.</p>}
+    {data?.message === "meterline" && <LeadForm purpose="meterline" context={context} />}
+    {(data?.message === "alerts" || data?.message === "efficient") &&
+      <LeadForm purpose="price_alert" efficient={data.message === "efficient"} context={context} />}
     <Recommendations result={result} period={selected} />
     <h3 className="pt-3 text-lg font-semibold">Workloads before commitment</h3>
     {result.results.map((item, i) => {

@@ -1,3 +1,4 @@
+import type { LeadArgs } from "./leads/verify";
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { databaseConfig } from "./env";
@@ -21,6 +22,16 @@ function connect() {
 export function createDatabase(factory = connect) {
   let client: ReturnType<typeof connect> | undefined;
   return {
+    async captureLead(args: LeadArgs): Promise<"accepted" | "conflict" | "unavailable"> {
+      try {
+        client ??= factory();
+        const { error, data } = await client.rpc("capture_lead", args);
+        if (!error && (data === "accepted" || data === "conflict")) return data;
+      } catch {
+        // Never forward provider errors or private request details.
+      }
+      return "unavailable";
+    },
     async checkConnection() {
       try {
         client ??= factory();

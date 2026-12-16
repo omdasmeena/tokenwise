@@ -26,7 +26,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   const [ai, setAi] = useState(false);
   const imported = useRef<string | null>(null);
   const [review, setReview] = useState(false);
-  type Outcome = { rows: typeof rows } & ({ report: Estimate } | { error: string });
+  type Outcome = { rows: typeof rows } & ({ report: Estimate; reviews: ReturnType<typeof readReviews> } | { error: string });
   const [estimate, setEstimate] = useState<Outcome | null>(null);
   // Draft edits and resets replace the array. Discard the obsolete outcome
   // during render so reverting an edit cannot resurrect a previous estimate.
@@ -45,8 +45,9 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       const date = new Date().toISOString().slice(0, 10);
       const form = event.currentTarget.form;
       if (!form) throw new Error("Missing estimator form");
-      const report = optimize(rows, date, readReviews(form, rows));
-      setEstimate(report.status === "invalid" ? { rows, error: report.message } : { rows, report });
+      const reviews = readReviews(form, rows);
+      const report = optimize(rows, date, reviews);
+      setEstimate(report.status === "invalid" ? { rows, error: report.message } : { rows, report, reviews });
     } catch (error) {
       if (process.env.NODE_ENV === "development") console.error("Baseline calculation failed", error);
       setEstimate({ rows, error: "Calculation failed. Your inputs are unchanged. Retry Calculate baseline cost." });
@@ -177,8 +178,10 @@ export function Estimator({ options }: { options: ModelOption[] }) {
           </div>
         </div>
       </fieldset>
+    </form>
+    <div hidden={ai}>
       {visible && ("report" in visible ? <>
-        <ResultsDashboard result={visible.report} />
+        <ResultsDashboard result={visible.report} context={{ workloads: visible.rows, reviews: visible.reviews }} />
         <details className="card mt-4">
           <summary className="cursor-pointer font-semibold text-violet-800">Usage, rates and baseline calculations</summary>
           <BaselineResults report={visible.report.report} />
@@ -190,7 +193,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       </> :
         <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{visible.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
-    </form>
+    </div>
     </>
   );
 }

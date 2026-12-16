@@ -91,6 +91,16 @@ and relname in ('estimates','public_reports','leads','request_keys','budget_days
 
 Local verification used PGlite 0.6.3 (embedded PostgreSQL 19) with stand-in anon, authenticated and BYPASSRLS service_role roles and permissive initial default grants. This exercises real PostgreSQL semantics in one session. It does not verify hosted Supabase defaults, PostgREST exposure, secret connectivity or concurrent accounting. Repeat on a disposable hosted project and use the README probe. Task 27 must test concurrent reservations, dispatch replay, settlement, crash recovery and UTC rollover.
 
+## Lead capture verification
+
+Run `npm test -- tests/unit/leads.test.ts` offline. The [private API contract](README.md#private-lead-capture) requires same-origin JSON, an Idempotency-Key, reviewed workloads, email and purpose-matched consent. Tests exercise both classifications, invalid fields, stream limits, duplicate JSON keys, forged prices and associations, replay, payload conflicts, sanitized failures, the mocked RPC transport and the production write gate. No response may contain contacts or claim email delivery.
+
+On the empty disposable database above, apply `supabase/migrations/20261217090000_capture_lead.sql` once after the foundation. Run `psql -X -v ON_ERROR_STOP=1 -f tests/integration/leads.sql` as migration owner. The rollback script checks role permissions, exact spend, versioned consent, no delivery, replay, conflicts, independent inquiries, normalized active alerts and failed-write rollback. Never run fixtures on the configured live project.
+
+PGlite verifies one session only. Before release race independent connections on identical keys, conflicting payloads and the same normalized alert address under distinct keys. Check one committed record and no orphan estimates. Repeat through disposable PostgREST. Public access stays closed pending Task 27. Test Task 24 delivery and Task 25 ownership and sharing consent independently.
+
+For production browser checks intercept /api/leads with controlled responses at 320, 390, 768 and 1280 px. Check both forms, email and consent validity, keyboard submission, duplicate prevention, retry key reuse, 422 and 503 recovery, generic confirmation, preserved results, storage privacy, overflow and console errors. Mocked acceptance proves no hosted persistence.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.

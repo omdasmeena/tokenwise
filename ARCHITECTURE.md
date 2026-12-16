@@ -10,7 +10,7 @@ The repository currently contains a starter App Router page, layout, global styl
 
 ### Six-day MVP
 
-Build one application with a reviewed pricing catalog, deterministic estimator, editable AI intake, dashboard, consent-based report saving, transactional email and separate lead actions. Include all validation, privacy controls, rate limits, atomic budget enforcement and release checks from day one. Section 19 describes later operational improvements. No application features in this proposal have been implemented.
+Build one application with a reviewed pricing catalog, deterministic estimator, editable AI intake, dashboard, consent-based report saving, transactional email and separate lead actions. Include all validation, privacy controls, rate limits, atomic budget enforcement and release checks from day one. Section 19 describes later operational improvements. This proposal describes the target system. See README.md for current implementation and release gates.
 
 ## 2. Technology choices
 
@@ -113,7 +113,7 @@ Each public write must pass guards before expensive work. The diagram shows depe
 
 Description → bounded server request → extraction JSON → validated partial rows with provenance → user corrections → strict confirmed rows → deterministic estimate → private snapshot → optional public projection or private lead.
 
-The manual path joins at editable rows. Editing invalidates confirmation and stale results. The browser sends usage data only. Server handlers select the catalog, recompute all prices and issue a short-lived random owner token scoped to the estimate. Keep the token in memory, store only its digest and require it for sharing or signup. A public slug conveys read access only. Review is a user interaction requirement. A confirmation flag alone cannot prove a human reviewed a submission.
+The manual path joins at editable rows. Editing invalidates confirmation and stale results. The browser sends usage data only. Server handlers select the catalog, recompute all prices and issue a short-lived random owner token scoped to the estimate. Keep the token in memory, store only its digest and require it for sharing or signup against an existing estimate. A public slug conveys read access only. Review is a user interaction requirement. A confirmation flag alone cannot prove a human reviewed a submission.
 
 ## 7. Frontend components
 
@@ -127,6 +127,8 @@ Dashboard consumes a read-only result contract. Use keyboard-accessible controls
 
 ## 8. HTTP contracts
 
+Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 must verify independent ownership for any future association. Production lead writes remain closed pending Task 27.
+
 Use App Router route handlers in the Node runtime. Validate JSON and reject unknown keys. Private responses use no-store. Mutations carry a request ID for deduplication. Scope replay records to an anonymous session and payload digest, reject conflicting reuse and never replay credentials to a different session.
 
 | Method and route | Input | Success |
@@ -136,7 +138,7 @@ Use App Router route handlers in the Node runtime. Validate JSON and reject unkn
 | POST /api/reports | estimate ID, owner token, preview digest, explicit sharing consent, email and optional contact fields | 201 created or 200 reused, URL and email status |
 | GET /r/[slug] | opaque slug | 200 public HTML with metadata or 404 |
 | GET /r/[slug]/opengraph-image | same slug | dynamic image of approved aggregate fields or 404 |
-| POST /api/leads | estimate ID, owner token, alert or inquiry purpose, email, optional contact fields and separate consent | 200 recorded privately without publishing |
+| POST /api/leads | reviewed workloads, request UUID, alert or inquiry purpose, email, optional contact fields and separate consent | 200 recorded privately without publishing |
 
 Use a stable error code, safe message, field paths and request ID. Return 400 for malformed JSON, 413 for excess bytes, 422 for invalid fields, 409 for replay conflicts, 429 with Retry-After for throttling or exhausted budget and 503 for unavailable dependencies. Hide missing or unauthorized estimate details behind the same 404. A failed snapshot write may return calculated results with a persistence warning and disable sharing and signup until a successful recalculation.
 
