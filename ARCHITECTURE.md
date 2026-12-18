@@ -103,11 +103,11 @@ Each public write must pass guards before expensive work. The diagram shows depe
 ### Save report
 
 1. The user views results without providing contact information.
-2. The user chooses Save report and enters an email address. Company name, role and spend band are optional.
+2. The user saves privately. A report email is optional and requires separate consent.
 3. Show the exact public fields from section 14, including volumes. Explain that anyone with the URL can view them. Require an unchecked sharing consent box to be selected. Changes to results invalidate the preview and consent.
 4. The backend verifies ownership, consent and the preview version against the immutable estimate. In a transaction, create or retrieve the active report URL for that estimate.
-5. Store the private lead with the report reference, consent timestamp and policy version. Commit both records together. Roll back on failure.
-6. Send a transactional email containing the canonical report URL via Resend. Display the same URL and email status on screen. Saving grants no marketing permission.
+5. Only for email requests, store the private lead with the report reference, consent timestamp and policy version. Commit both records together. Roll back on failure.
+6. After admission and separate consent, send a transactional email containing the canonical report URL via Resend. Display the same URL and email status on screen. Saving grants no marketing permission.
 
 ## 6. Data flow and trust
 
@@ -127,7 +127,7 @@ Dashboard consumes a read-only result contract. Use keyboard-accessible controls
 
 ## 8. HTTP contracts
 
-Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 must verify independent ownership for any future association. Production lead writes remain closed pending Task 27.
+Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 verifies an independent in-memory owner token for publication and revocation. A private estimate expires after 24 hours. No recovery is available after the token is discarded. Production lead writes remain closed pending Task 27.
 
 Use App Router route handlers in the Node runtime. Validate JSON and reject unknown keys. Private responses use no-store. Mutations carry a request ID for deduplication. Scope replay records to an anonymous session and payload digest, reject conflicting reuse and never replay credentials to a different session.
 
@@ -135,7 +135,8 @@ Use App Router route handlers in the Node runtime. Validate JSON and reject unkn
 | --- | --- | --- |
 | POST /api/intake | description | 200 partial rows, provenance, warnings and review required |
 | POST /api/estimates | confirmed rows and optional routing details | 200 totals, line plans, comparison, strategy deltas, versions, public preview and its digest, estimate ID and owner token |
-| POST /api/reports | estimate ID, owner token, preview digest, explicit sharing consent, email and optional contact fields | 201 created or 200 reused, URL and email status |
+| POST /api/reports | estimate ID, owner token, preview digest, explicit sharing consent, optional emailRequest with separate consent | 201 created or 200 reused, URL and email status |
+| DELETE /api/reports | estimate ID and owner token | revoke during private estimate lifetime |
 | GET /r/[slug] | opaque slug | 200 public HTML with metadata or 404 |
 | GET /r/[slug]/opengraph-image | same slug | dynamic image of approved aggregate fields or 404 |
 | POST /api/leads | reviewed workloads, request UUID, alert or inquiry purpose, email, optional contact fields and separate consent | 200 recorded privately without publishing |

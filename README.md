@@ -85,7 +85,7 @@ See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `G
 
 ## Supabase database foundation
 
-Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. It supports a non-mutating connection check and restricted lead and report email RPCs.
+Manual estimation, AI fallback and builds require no database configuration. No project has been provisioned by this migration. The server adapter in `src/server/db.ts` creates the official JS client on first use. It supports a non-mutating connection check and restricted lead, report and email RPCs.
 
 ### Set up a hosted development project
 
@@ -130,7 +130,7 @@ All tables use [row level security](https://supabase.com/docs/guides/database/po
 
 ### Publication and spending gates
 
-SQL checks snapshot envelopes. The recursive public allowlist is enforced in application code by `publicSnapshotV1` in `src/server/reports/snapshot.ts`. Before granting writes, the future publisher must build from trusted server results, validate on write and read, reconcile amounts, verify ownership, show the exact preview and require consent tied to its digest. Use the same projection for every public surface. Allow only version/date metadata, numbered rows with catalog identities, request and token volumes, routing percentages, matched savings, totals and strategy changes. Exclude names, private IDs, free text, credentials and all contact data. Do not publish private JSON. Keep historical validators when versions change. No live sharing exists.
+SQL checks snapshot envelopes. The recursive public allowlist is enforced in application code by `publicSnapshotV1` in `src/server/reports/snapshot.ts`. The publisher must build from trusted server results, validate on write and read, reconcile amounts, verify ownership, show the exact preview and require consent tied to its digest. Use the same projection for every public surface. Allow only version/date metadata, numbered rows with catalog identities, request and token volumes, routing percentages, matched savings, totals and strategy changes. Exclude names, private IDs, free text, credentials and all contact data. Do not publish private JSON. Keep historical validators when versions change. Public creation is disabled by default.
 
 The $5 daily cap is **not enforced by tables alone**. Task 27 must verify the full billable upper bound, apply persistent rate limits and lock the UTC day row in a transaction. Claim the request ID and reserve the ceiling-rounded amount only if reserved plus settled plus the bound stays within 5,000,000 micro-USD. Commit before dispatch. Recheck the UTC day and transition once to dispatched. Settle once under lock, transferring the reservation to actual charges or the full bound if uncertain. Release only provably undispatched work. Never retry ambiguous dispatches. Until these controls exist, the production route remains fail-closed.
 
@@ -163,7 +163,7 @@ After separate approval, run [the lead migration](supabase/migrations/2026121709
 
 One transaction claims the request key, writes a private 24-hour estimate and records contact, purpose and versioned consent with server time. A random owner secret is hashed and discarded. The request UUID scopes one anonymous submission, with a domain-separated session digest and a separate normalized payload digest. Keep keys for 24 hours and purge expired keys and estimates operationally. Unpurged keys still deduplicate. Active alerts use the normalized email index. A duplicate keeps the original record untouched and discards the unused estimate. Separate inquiry keys allow repeat inquiries.
 
-Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 adds gated report email infrastructure. Task 25 must establish independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
+Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 adds gated report email infrastructure. The report workflow requires independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
 
 ## Transactional report email
 
@@ -176,7 +176,7 @@ Contacts stay out of workload storage and public projections. There is no delive
 3. Set APP_BASE_URL to the canonical lowercase HTTPS origin without credentials, port, path, query or fragment. Use separate credentials per environment. Never derive links from request headers or accept sender, subject, body, recipient or URL overrides.
 4. Keep REPORT_EMAIL_ENABLED=false and AI_INTAKE_ENABLED=false. Before email activation, Task 25 must publish real reports and Task 27 must authorize lead writes, enforce persistent IP and recipient limits and supply a reviewed admission guard. The flag alone cannot authorize a send. Retain a kill switch.
 
-### Task 25 handoff
+### Publication and email consent
 
 After ownership verification and explicit consent to share the exact preview and receive its transactional email, atomically save the report and one active save_report lead. Store the same estimate ID, report slug and preview digest (email_preview_digest), consent timestamp, consent_version `save_report-email-v1` and pending email status. Reuse the lead on replay. Never infer marketing permission. Call dispatchReport with the persisted lead UUID only after commit. Return the saved URL independently of email and expose only the sanitized emailStatus to the authorized UI.
 
@@ -188,7 +188,28 @@ The claim transaction moves pending to sending once, generating a unique dispatc
 
 The [Resend REST adapter](https://resend.com/docs/api-reference/emails/send-email) makes one POST with an eight-second timeout, no redirects and a bounded response. The [provider idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) is report/ followed by the dispatch UUID. Resend remembers keys for 24 hours. Database state blocks redispatch beyond that window. There is no exactly-once guarantee.
 
-A crash after claim or an unsuccessful final update may leave sending even if the provider accepted the message. Report status as uncertain and reconcile stale sending or unknown records manually against provider history. Never automatically reset or resend. A confirmed outcome can be recorded against the original sending dispatch. A report may expire or be revoked after claim, so Task 25 must check access again on every view. No external request runs inside a database transaction. Never log addresses, message bodies, credentials or provider responses.
+A crash after claim or an unsuccessful final update may leave sending even if the provider accepted the message. Report status as uncertain and reconcile stale sending or unknown records manually against provider history. Never automatically reset or resend. A confirmed outcome can be recorded against the original sending dispatch. A report may expire or be revoked after claim, so every view rechecks access. Revocation after a claim cannot prevent an external send already in progress. Provider acceptance does not establish inbox delivery. No external request runs inside a database transaction. Never log addresses, message bodies, credentials or provider responses.
+
+## Private estimates and unlisted reports
+
+The dashboard offers **Save and preview** only for priced or partial results. Calculation, inquiries and price alerts never publish. The production mutation routes return 503 until Task 27 adds persistent IP and recipient controls. The read page requires no account.
+
+### Setup and controlled verification
+
+After separate review apply [the share migration](supabase/migrations/20261217130000_share_reports.sql) once as migration owner after the foundation, lead and email migrations. Verify the four RPCs grant execute only to service_role among API roles. Keep direct table access restricted. Do not rerun old migrations. No deployment is implied.
+
+Use an isolated development process with a disposable Supabase project, a fresh random 32-byte lowercase hex REPORT_TEST_TOKEN and a private test client supplying its Bearer header. Never send the operator token to React. APP_BASE_URL must match the Origin header. Only development additionally allows http://localhost or http://127.0.0.1 with an optional port. Production and transactional email require the existing trusted HTTPS origin. Host and forwarding headers cannot choose report links. Keep AI_INTAKE_ENABLED and REPORT_EMAIL_ENABLED false.
+
+### Mutation contracts
+
+Use uncompressed same-origin JSON up to 32 KiB with a UUIDv4 Idempotency-Key. Private responses are no-store. Do not log requests, links, contacts, private response bodies or ownership secrets.
+
+- POST /api/estimates accepts workloads and reviews. The server computes the UTC estimate, validates coverage and exact monetary reconciliation, stores the private snapshot and exact preview bytes, and returns result, estimateId, ownerToken, preview and previewDigest. Fully unavailable estimates cannot publish. A new random 256-bit bearer token is scoped to this estimate. Only its SHA-256 digest is stored. A reused creation UUID returns 409 to prevent credential replay. If the response is lost a fresh save can leave an orphan until expiry.
+- POST /api/reports accepts estimateId, ownerToken, previewDigest and shareConsent set to true. Optional emailRequest contains email and separate consent set to true. The server locks the owned estimate and verifies the SHA-256 digest of its immutable schema-ordered preview. Publication commits the exact projection, timestamped consent, request key and optional private lead atomically. One report per estimate. Replays reuse the URL and original lead. Changed payloads conflict. A stale digest requires a new preview. A database trigger rejects changes to saved inputs, financial results, versions, ownership and preview bytes. After commit only the first publication calls the guarded dispatcher. Replays return the stored status without starting a second dispatch. Failure cannot roll back the report. A crash before claim can leave a pending lead for manual review. Never automatically drain pending test leads when activating delivery.
+- DELETE /api/reports accepts estimateId and ownerToken. Repeated revocation is safe. The owner has 24 hours and must retain the in-memory credential. Editing, recalculating, resetting or leaving the page discards this control. No recovery or login exists. Revocation cannot recall downloaded copies or stop a provider request already in flight.
+- GET /r/[slug] renders only a validated stored projection for 90 days unless revoked. Two UUIDv4 values form a 64-character lowercase hex link. The server checks expiry, revocation, version, nested allowlists, financial consistency and digest on every read. Missing, corrupt and inaccessible reports share the same unavailable page. Dynamic rendering, no-store, no-referrer and noindex limit caching and discovery. Anyone with the URL can read it. Keep previous validators and model identities available when introducing new catalog versions. No repricing occurs.
+
+Purge expired private estimates and request keys operationally. Public snapshots survive private estimate deletion. Use the dashboard only with controlled fixtures until the production gates are reviewed.
 
 ## Testing
 

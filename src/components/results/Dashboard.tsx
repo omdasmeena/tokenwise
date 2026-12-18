@@ -1,3 +1,4 @@
+import { ShareReport } from "@/components/conversion/ShareReport";
 import { LeadForm, type LeadContext } from "@/components/conversion/LeadForm";
 import dynamic from "next/dynamic";
 import { useState } from "react";
@@ -108,6 +109,7 @@ export function ResultsDashboard({ result, context }: { result: Estimate; contex
       Switch scenarios to compare matched costs. Actual usage timing is unknown.</p>}
     {data ? <Overview data={data} partial={partial} /> :
       <p className="warning">No verified expenditure or savings total is available. Check the model restrictions below.</p>}
+    {data && <ShareReport context={context} />}
     {data?.message === "meterline" && <LeadForm purpose="meterline" context={context} />}
     {(data?.message === "alerts" || data?.message === "efficient") &&
       <LeadForm purpose="price_alert" efficient={data.message === "efficient"} context={context} />}

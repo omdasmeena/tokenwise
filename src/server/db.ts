@@ -22,6 +22,26 @@ function connect() {
 export function createDatabase(factory = connect) {
   let client: ReturnType<typeof connect> | undefined;
   return {
+    async saveEstimate(args: Database["public"]["Functions"]["save_estimate"]["Args"]) {
+      client ??= factory();
+      const { data, error } = await client.rpc("save_estimate", args);
+      return error ? null : data;
+    },
+    async publish(args: Database["public"]["Functions"]["publish_report"]["Args"]) {
+      client ??= factory();
+      const { data, error } = await client.rpc("publish_report", args);
+      return error ? null : data;
+    },
+    async revoke(args: Database["public"]["Functions"]["revoke_report"]["Args"]) {
+      client ??= factory();
+      const { data, error } = await client.rpc("revoke_report", args);
+      return error ? null : data;
+    },
+    async readReport(slug: string) {
+      client ??= factory();
+      const { data, error } = await client.rpc("read_report", { p_slug: slug });
+      return error ? null : data;
+    },
     async claimEmail(id: string): Promise<unknown> {
       try {
         client ??= factory();

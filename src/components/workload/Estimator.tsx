@@ -38,6 +38,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       document.getElementById("report" in estimate ? "dashboard" : "calculation-error")?.focus();
   }, [estimate, rows]);
 
+  const [revision, setRevision] = useState(0);
   function calculate(event: React.MouseEvent<HTMLButtonElement>) {
     try {
       // Read UTC at click time. Future server reports must establish or
@@ -45,6 +46,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
       const date = new Date().toISOString().slice(0, 10);
       const form = event.currentTarget.form;
       if (!form) throw new Error("Missing estimator form");
+      setRevision(value => value + 1);
       const reviews = readReviews(form, rows);
       const report = optimize(rows, date, reviews);
       setEstimate(report.status === "invalid" ? { rows, error: report.message } : { rows, report, reviews });
@@ -181,7 +183,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
     </form>
     <div hidden={ai}>
       {visible && ("report" in visible ? <>
-        <ResultsDashboard result={visible.report} context={{ workloads: visible.rows, reviews: visible.reviews }} />
+        <ResultsDashboard key={revision} result={visible.report} context={{ workloads: visible.rows, reviews: visible.reviews }} />
         <details className="card mt-4">
           <summary className="cursor-pointer font-semibold text-violet-800">Usage, rates and baseline calculations</summary>
           <BaselineResults report={visible.report.report} />

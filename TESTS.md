@@ -111,6 +111,20 @@ PGlite exercises a single session. Mocked overlapping calls cannot prove databas
 
 For browser regression use production builds with mocked lead responses at 320, 390, 768 and 1280 px. Check keyboard focus, saved results, default no-email confirmation, pending, failed, unknown and provider acceptance without inbox claims. These future status fixtures do not represent live publication. Follow the [operator instructions](README.md#transactional-report-email) before any separately authorized live test.
 
+## Shareable report checks
+
+Run `npm test -- tests/unit/reports.test.ts` offline. Fixtures cover recalculation, token digests, forged input rejection, nested privacy, exact matched and partial projections, unavailable results, consent, conflicts, replay, public read failures, email isolation and production denial.
+
+Apply all four migrations in timestamp order to an empty disposable database. Run `psql -X -v ON_ERROR_STOP=1 -f tests/integration/reports.sql` as migration owner alongside the three earlier scripts. The rollback script uses minimal SQL envelopes for ACL, owner mismatch, consent digest, expiry, atomic lead failure, duplicate publication, restricted reads, email claim and revocation checks. Never run fixtures on live data. Single-session PGlite does not prove concurrent locking. Before activation race separate connections on one estimate and verify one slug, one requested lead, one dispatch and no successful reads after committed revocation.
+
+Build and run locally with dummy credentials and intercepted RPC responses. At 320, 390, 768 and 1280 px verify privacy preview, consent, optional email, failed and repeated publication, copy, revocation and edit invalidation. Use a mixed partial and variable fixture. Inspect anonymous HTML for seeded secrets and private field names, noindex and no-store. Simulate expired and revoked records as missing reads. Retest the estimator, lead form, recommendations, AI review and fallback. No hosted writes, inference or email are needed.
+
+### Task 25 verification record
+
+The offline suite passed 267 tests across 23 files, including 21 report cases. All four rollback scripts passed after applying all four migrations to disposable single-session PGlite. An additional local check used the engine's partial DeepSeek and Mistral preview with a minimal private SQL envelope. Eight saves generated distinct slugs, preserved exact JSON amounts and digest, returned sending on claim replay and stopped serving the report after revocation. Recording an unknown outcome after revocation succeeded without a provider call.
+
+Headless Chrome exercised the production build at 320, 390, 768 and 1280 px using temporary browser request mocks and a server-side read RPC fixture. Checks covered manual calculation, recommendations, mixed pricing, partial subtotals, unchecked consent, separate email opt-in, failed publication and retry with the same key, clipboard contents, revocation, stale preview removal, price alert submission, AI review and manual fallback. Invalid links and two missing RPC responses representing expiry and revocation showed the unavailable page. The public HTML omitted seeded private values and included noindex. The response used no-store. No horizontal overflow, console errors or uncaught runtime errors were observed at the checked states. SQL exercised actual expiry and revocation separately. Browser mocks do not verify hosted publication, live provider behavior or multi-connection races.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.

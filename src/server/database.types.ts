@@ -12,6 +12,15 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      save_estimate: { Args: {
+        p_request: string; p_owner: string; p_payload: string; p_snapshot: string; p_preview: string;
+      }; Returns: unknown };
+      publish_report: { Args: {
+        p_id: string; p_owner: string; p_request: string; p_digest: string;
+        p_share: boolean; p_email: string | null; p_email_consent: boolean;
+      }; Returns: unknown };
+      revoke_report: { Args: { p_id: string; p_owner: string }; Returns: unknown };
+      read_report: { Args: { p_slug: string }; Returns: unknown };
       claim_report_email: { Args: { p_lead: string }; Returns: unknown };
       finish_report_email: {
         Args: { p_dispatch: string; p_status: "accepted" | "failed" | "unknown"; p_provider: string | null };

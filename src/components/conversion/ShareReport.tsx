@@ -1,0 +1,116 @@
+import { useRef, useState } from "react";
+import type { PublicSnapshotV1 } from "@/server/reports/snapshot";
+import { emailNotice } from "@/contracts/email";
+import type { LeadContext } from "./LeadForm";
+import { PublicReport } from "../results/PublicReport";
+
+type Saved = { estimateId: string; ownerToken: string; previewDigest: string; preview: PublicSnapshotV1 };
+const button = "rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60";
+const messages = new Map([
+  ["disabled", "Sharing is closed pending production safeguards. Your calculation is unchanged."],
+  ["invalid_consent", "Check sharing consent and the optional email address."],
+  ["conflict", "This request conflicts with a previous save. Recalculate to start a new preview."],
+  ["stale_preview", "The preview changed. Recalculate before sharing."],
+  ["unauthorized", "Private estimate unavailable. Recalculate to start again."],
+  ["expired", "The estimate expired. Recalculate to start again."],
+  ["gone", "The report expired or was revoked."],
+  ["unpriced", "No priced workloads are available to share."],
+  ["invalid_workloads", "Check the workloads and calculate again."],
+  ["request_too_large", "Reduce the number or length of workloads."],
+]);
+
+export function ShareReport({ context }: { context: LeadContext }) {
+  const [saved, setSaved] = useState<Saved>();
+  const [link, setLink] = useState("");
+  const [email, setEmail] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const retry = useRef<{ body: string; key: string } | null>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+
+  async function submit(action: "save" | "share" | "revoke", form?: HTMLFormElement) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const data = form && new FormData(form);
+      const auth = saved && { estimateId: saved.estimateId, ownerToken: saved.ownerToken };
+      const body = JSON.stringify(action === "save" ? context : action === "revoke" ? auth : {
+        ...auth, previewDigest: saved?.previewDigest, shareConsent: data?.has("shareConsent"),
+        emailRequest: email ? { email: data?.get("email"), consent: data?.has("emailConsent") } : undefined,
+      });
+      if (!retry.current || retry.current.body !== body || action === "save")
+        retry.current = { key: crypto.randomUUID(), body };
+      const response = await fetch(action === "save" ? "/api/estimates" : "/api/reports", {
+        method: action === "revoke" ? "DELETE" : "POST", body, cache: "no-store", redirect: "error",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key },
+        signal: AbortSignal.timeout(25000),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (["expired", "stale_preview", "unauthorized", "gone"].includes(result.code)) {
+          setSaved(undefined);
+          setLink("");
+          setEmail(false);
+          retry.current = null;
+        }
+        setNotice(messages.get(result.code) ?? "Report service unavailable. Retry with the same details.");
+        return;
+      }
+      if (action === "save" && result.code === "saved") {
+        const { estimateId, ownerToken, previewDigest, preview } = result;
+        setSaved({ estimateId, ownerToken, previewDigest, preview });
+        setNotice("Saved privately. Review the exact public preview below.");
+      } else if (action === "share" && result.code === "published" &&
+          typeof result.url === "string" && result.url.startsWith(location.origin + "/r/") &&
+          /^[a-f0-9]{64}$/.test(result.url.slice(location.origin.length + 3))) {
+        setLink(result.url);
+        setNotice("Report published. " + emailNotice(result.emailStatus));
+      } else if (action === "revoke" && result.code === "revoked") {
+        setSaved(undefined);
+        setEmail(false);
+        setLink("");
+        setNotice("Public link revoked.");
+      } else throw new Error();
+      retry.current = null;
+    } catch {
+      setNotice("Unable to confirm the request. Retry with the same details.");
+    } finally {
+      pending.current = false;
+      setBusy(false);
+      requestAnimationFrame(() => feedback.current?.focus());
+    }
+  }
+
+  return <section className="card space-y-4" aria-labelledby="share-title">
+    <h3 id="share-title" className="font-semibold">Save and share report</h3>
+    <p role="status" tabIndex={-1} ref={feedback}>{busy ? "Working…" : notice}</p>
+    {!saved ? <>
+      <p className="hint">Save workloads privately for 24 hours and preview before sharing. Public sharing is currently closed.</p>
+      <button type="button" disabled={busy} className={button} onClick={() => submit("save")}>Save and preview</button>
+    </> : link ? <>
+      <a className="block wrap-anywhere underline" href={link} target="_blank" rel="noreferrer">{link}</a>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={button} disabled={busy} onClick={async () => {
+          try { await navigator.clipboard.writeText(link); setNotice("Link copied."); }
+          catch { setNotice("Select the link above to copy it manually."); }
+        }}>Copy link</button>
+        <button type="button" disabled={busy} onClick={() => submit("revoke")}>Revoke public link</button>
+      </div>
+    </> : <>
+      <PublicReport view={saved.preview} />
+      <p className="warning">Anyone with the link can view these details for 90 days. Forwarded copies and third-party previews may persist. Names and contacts stay private.
+        Revoke here within 24 hours. Editing, recalculating or leaving this page loses the revoke control and does not remove a published report.</p>
+      <form aria-label="Share report" onSubmit={event => { event.preventDefault(); void submit("share", event.currentTarget); }}>
+        <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm">
+          <label><input type="checkbox" name="shareConsent" required /> I agree to publish this exact preview.</label>
+          <label><input type="checkbox" name="emailConsent" checked={email} onChange={e => setEmail(e.target.checked)} /> I also request a report email (delivery currently disabled).</label>
+          {email && <label className="field">Report email<input type="email" name="email" required maxLength={254} /></label>}
+          <button className={button} type="submit">Publish report</button>
+        </fieldset>
+      </form>
+    </>}
+  </section>;
+}
