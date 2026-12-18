@@ -1,21 +1,20 @@
 import "server-only";
-import { intakeConfig } from "../env";
+import { intakeConfig, trustedOrigin } from "../env";
 import { description } from "./body";
 import { failure, IntakeError, reply } from "./errors";
 import { gemini, type Provider } from "./gemini";
 import { normalize } from "./normalize";
 import { generation, promptVersion } from "./prompt";
+import type { Reservation } from "./budget";
 
-// Only trusted server code can supply these dependencies. Day 4 must
-// verify the complete token bound and commit a reservation before dispatch.
 export type Safeguards = {
   rateLimit(request: Request): Promise<boolean>;
   reserve(input: { requestId: string; model: string; body: ReturnType<typeof generation>;
-    promptVersion: string; maxInputTokens: number }): Promise<boolean>;
+    promptVersion: string; maxInputTokens: number }): Promise<boolean | Reservation>;
 };
 
 async function dispatch(provider: Provider, config: ReturnType<typeof intakeConfig>,
-  body: ReturnType<typeof generation>, client: AbortSignal) {
+  body: ReturnType<typeof generation>, client: AbortSignal, reservation?: Reservation) {
   const controller = new AbortController();
   const expired = new IntakeError("provider_timeout");
   const signal = AbortSignal.any([client, controller.signal]);
@@ -27,7 +26,7 @@ async function dispatch(provider: Provider, config: ReturnType<typeof intakeConf
       cancel = () => reject(expired);
       signal.addEventListener("abort", cancel, { once: true });
     });
-    return await Promise.race([provider(config, body, signal), stopped]);
+    return await Promise.race([provider(config, body, signal, reservation?.observe), stopped]);
   } catch (error) {
     if (signal.aborted) throw expired;
     throw error instanceof IntakeError ? error : new IntakeError("provider_failure");
@@ -40,19 +39,40 @@ async function dispatch(provider: Provider, config: ReturnType<typeof intakeConf
 export async function handleIntake(request: Request, guards?: Safeguards, provider: Provider = gemini) {
   const requestId = crypto.randomUUID();
   try {
-    const text = await description(request);
-    const config = intakeConfig();
+    let expected;
+    if (process.env.NODE_ENV === "production" && process.env.AI_INTAKE_ENABLED === "true") {
+      try { expected = trustedOrigin(process.env.APP_BASE_URL ?? ""); }
+      catch { throw new IntakeError("safeguards_unavailable"); }
+    }
+    const text = await description(request, expected);
+    if (process.env.AI_INTAKE_ENABLED !== "true") throw new IntakeError("intake_disabled");
     if (!guards?.rateLimit || !guards.reserve) throw new IntakeError("safeguards_unavailable");
-    const body = generation(text);
+    let reservation: Reservation | undefined;
+    let config;
+    let body;
     try {
       if (await guards.rateLimit(request) !== true) throw new IntakeError("rate_limited");
-      if (await guards.reserve({ requestId, model: config.model, body, promptVersion, maxInputTokens: 4096 }) !== true)
-        throw new IntakeError("budget_exhausted");
+      config = intakeConfig();
+      body = generation(text);
+      const grant = await guards.reserve({ requestId, model: config.model, body, promptVersion, maxInputTokens: 4096 });
+      if (!grant) throw new IntakeError("budget_exhausted");
+      // Legacy boolean guards are only for the offline provider fixtures.
+      if (grant === true && process.env.NODE_ENV !== "test") throw new IntakeError("safeguards_unavailable");
+      if (grant !== true) {
+        reservation = grant;
+        await reservation.dispatch(request.signal);
+      }
     } catch (error) {
       throw error instanceof IntakeError ? error : new IntakeError("safeguards_unavailable");
     }
-    const output = await dispatch(provider, config, body, request.signal);
-    return reply(requestId, normalize(output, text));
+    let successful = false;
+    try {
+      const output = await dispatch(provider, config, body, request.signal, reservation);
+      successful = true;
+      return reply(requestId, normalize(output, text));
+    } finally {
+      await reservation?.settle(successful);
+    }
   } catch (error) {
     return failure(requestId, error);
   }

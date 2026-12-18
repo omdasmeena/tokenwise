@@ -89,7 +89,7 @@ from pg_class where relnamespace = 'public'::regnamespace
 and relname in ('estimates','public_reports','leads','request_keys','budget_days','intake_reservations');
 ```
 
-Local verification used PGlite 0.6.3 (embedded PostgreSQL 19) with stand-in anon, authenticated and BYPASSRLS service_role roles and permissive initial default grants. This exercises real PostgreSQL semantics in one session. It does not verify hosted Supabase defaults, PostgREST exposure, secret connectivity or concurrent accounting. Repeat on a disposable hosted project and use the README probe. Task 27 must test concurrent reservations, dispatch replay, settlement, crash recovery and UTC rollover.
+Local verification used PGlite 0.6.3 (embedded PostgreSQL 19) with stand-in anon, authenticated and BYPASSRLS service_role roles and permissive initial default grants. This exercises real PostgreSQL semantics in one session. It does not verify hosted Supabase defaults, PostgREST exposure, secret connectivity or concurrent accounting. Repeat on a disposable hosted project and use the README probe. See the Task 27 section for native PostgreSQL concurrency checks.
 
 ## Lead capture verification
 
@@ -97,7 +97,7 @@ Run `npm test -- tests/unit/leads.test.ts` offline. The [private API contract](R
 
 On the empty disposable database above, apply `supabase/migrations/20261217090000_capture_lead.sql` once after the foundation. Run `psql -X -v ON_ERROR_STOP=1 -f tests/integration/leads.sql` as migration owner. The rollback script checks role permissions, exact spend, versioned consent, no delivery, replay, conflicts, independent inquiries, normalized active alerts and failed-write rollback. Never run fixtures on the configured live project.
 
-PGlite verifies one session only. Before release race independent connections on identical keys, conflicting payloads and the same normalized alert address under distinct keys. Check one committed record and no orphan estimates. Repeat through disposable PostgREST. Public access stays closed pending Task 27. Test Task 24 delivery and Task 25 ownership and sharing consent independently.
+PGlite verifies one session only. Before release race independent connections on identical keys, conflicting payloads and the same normalized alert address under distinct keys. Check one committed record and no orphan estimates. Repeat through disposable PostgREST. Public writes stay closed pending release review. Test Task 24 delivery and Task 25 ownership and sharing consent independently.
 
 For production browser checks intercept /api/leads with controlled responses at 320, 390, 768 and 1280 px. Check both forms, email and consent validity, keyboard submission, duplicate prevention, retry key reuse, 422 and 503 recovery, generic confirmation, preserved results, storage privacy, overflow and console errors. Mocked acceptance proves no hosted persistence.
 
@@ -127,7 +127,7 @@ Headless Chrome exercised the production build at 320, 390, 768 and 1280 px usin
 
 ## Task 26 social previews
 
-Run `npm test -- tests/unit/social.test.ts` for the offline report image suite. The 19 cases include snapshot and digest validation, fixed and matched pricing, partial coverage, zero denominators, very small and large values, origin rejection, generic failures and PNG generation followed by revocation. The complete suite has 286 tests.
+Run `npm test -- tests/unit/social.test.ts` for the offline report image suite. The 19 cases include snapshot and digest validation, fixed and matched pricing, partial coverage, zero denominators, very small and large values, origin rejection, generic failures and PNG generation followed by revocation. Task 26 ended with 286 tests.
 
 For local production verification, build with `npm run build`. Start Next on loopback with dummy Supabase settings and a Node preload that intercepts only read_report, rejects other external requests and returns a fixture as { snapshot: view, digest: hash } from project(privateSnapshot(...)). Use a synthetic HTTPS APP_BASE_URL. Do not use hosted credentials. Request the report with a Twitterbot user agent and fetch its /opengraph-image route directly. Check the HTML head for the configured origin, PNG dimensions, alt text, noindex, no-referrer and summary_large_image. Repeat with a forged forwarded host and with a production HTTP localhost origin. The latter must yield no image tags.
 
@@ -135,8 +135,25 @@ Check the PNG signature, IHDR dimensions, image/png and no-store headers. Inspec
 
 Local production checks used controlled RPC fixtures and actual Next.js responses. Visual checks covered a fixed estimate, a partial off-peak and peak pair, zero spend and very large amounts. This does not test a hosted CDN or social platform cache.
 
+## Task 27 admission verification
+
+Run `npm test -- tests/unit/admission.test.ts tests/unit/budget.test.ts` offline. Fixtures exercise production flags, IP canonicalization, forged headers, route quotas, TTL propagation, email admission after commit, outage handling, exact cost bounds, missing and expired model evidence, dispatch ordering, usage reconciliation, rollover, ambiguous failure and shutdown. The full suite includes the 286 earlier cases.
+
+For SQL-only verification, apply the five migrations in order to an empty disposable cluster with the three Supabase roles and run every tests/integration/*.sql script as migration owner. The budget script checks privileges, RLS, transaction rollback, the exact 5,000,000 ceiling, one micro-USD excess, duplicate transitions, prior-day release, unknown charges and persistent shutdown. Never run these fixtures on hosted data.
+
+For the optional local integration runners, use a separate temporary tool directory with pg and fengari installed there. Supply a PostgreSQL bin directory containing initdb and pg_ctl. Run from the repository root with these commands, replacing both placeholders.
+
+```text
+node tests/integration/limiter.mjs <tool-directory>
+node tests/integration/budget-race.mjs <tool-directory> <postgres-bin-directory>
+```
+
+The Lua runner executes the actual script with simulated Redis commands and checks the longest TTL and all-or-none denial. It does not exercise a live Upstash service. The database runner initializes a fresh SCRAM-protected cluster on 127.0.0.1 port 48527, runs all migrations and SQL fixtures and stops it. Use a non-root account with that port available. It leaves disposable files in the printed temporary directory. PostgreSQL 19 with 16 independent connections accepted ten of sixteen simultaneous 500,000 micro-USD requests. One dispatch and one settlement won their respective races. The remaining capacity admitted one duplicate-key winner. A subsequent excess charge persisted a shutdown across transactions. Single-session PGlite also passed all SQL scripts.
+
+Local production checks used dummy secrets, isolated intercepted Upstash and Supabase responses and simulated direct ingress. Estimate, publish, revoke and lead HTTP requests returned 429 with Retry-After 317 on denial, 503 on outage and 200/201 on acceptance. Optional email stayed disabled. A separate injected unit fixture exercised recipient denial. The static JS scan and sampled responses showed no tested server secrets. Chrome at 390 and 1280 px exercised controlled intake cooldown, budget exhaustion, infrastructure failure, manual fallback, estimator, leads and report sharing. AI error responses were simulated in the browser. Real report HTML and PNG rendering used mocked public reads. Verify deployed ingress, edge limits, Upstash behavior, hosted RPC exposure and provider billing separately before release.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
 
-Add database reservation and replay tests with the backend. Live extraction accuracy and persistent safeguards remain untested.
+Live extraction accuracy, distributed hosted failure modes and account-level billing remain unverified.

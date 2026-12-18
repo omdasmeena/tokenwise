@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { contact, purpose } from "@/contracts/lead";
 import { dashboard } from "@/lib/dashboard";
-import { privateSnapshot } from "../reports/snapshot";
+import { privateSnapshot, validateSnapshotInput } from "../reports/snapshot";
 
 const submission = contact.extend({
   purpose,
@@ -13,6 +13,12 @@ const submission = contact.extend({
 }).refine(value => value.purpose === value.consent);
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+
+export function validateLeadInput(body: unknown, key: string | null) {
+  z.uuidv4().parse(key);
+  const { workloads, reviews } = submission.parse(body);
+  validateSnapshotInput(workloads, reviews);
+}
 
 export function verifyLead(body: unknown, key: string | null, date: string) {
   const request = z.uuidv4().parse(key).toLowerCase();

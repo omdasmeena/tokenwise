@@ -17,8 +17,7 @@ type Dependencies = {
   admit: () => Promise<boolean>;
 };
 
-// Only call after the authorized report transaction commits. No public
-// caller or admission implementation exists until the safeguards are ready.
+// Claim only after the authorized publication commits and delivery admission succeeds.
 export function createDispatcher({ store, send, admit }: Dependencies) {
   return async (lead: string): Promise<z.infer<typeof state> | "disabled"> => {
     if (!z.uuid().safeParse(lead).success) return "not_requested";
@@ -50,4 +49,6 @@ export function createDispatcher({ store, send, admit }: Dependencies) {
   };
 }
 
-export const dispatchReport = createDispatcher({ store: database, send: sendReport, admit: async () => false });
+export function dispatchReport(lead: string, admit: Dependencies["admit"] = async () => false) {
+  return createDispatcher({ store: database, send: sendReport, admit })(lead);
+}

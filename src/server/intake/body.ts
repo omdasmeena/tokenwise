@@ -67,9 +67,9 @@ export async function readJson(message: Request | Response, limit: number, signa
   }
 }
 
-export async function description(request: Request) {
+export async function description(request: Request, expected = new URL(request.url).origin) {
   const origin = request.headers.get("origin");
-  if ((origin !== null && origin !== new URL(request.url).origin) ||
+  if ((origin !== null && origin !== expected) ||
       request.headers.get("sec-fetch-site") === "cross-site") throw new IntakeError("forbidden_origin");
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   const encoding = request.headers.get("content-encoding");
@@ -80,7 +80,7 @@ export async function description(request: Request) {
   const timeout = setTimeout(() => controller.abort(new IntakeError("request_timeout")), 2000);
   try {
     const signal = AbortSignal.any([controller.signal, request.signal]);
-    const parsed = intakeRequest.safeParse(await readJson(request, requestBytes, signal, "request"));
+    const parsed = intakeRequest.safeParse(await readJson(request, requestBytes, signal, "request", true));
     if (!parsed.success) throw new IntakeError("invalid_request");
     return parsed.data.description;
   } finally {

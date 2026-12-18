@@ -17,10 +17,10 @@ const envelope = z.object({
 });
 
 export type Provider = (config: { key: string; model: string }, body: ReturnType<typeof generation>,
-  signal: AbortSignal) => Promise<string>;
+  signal: AbortSignal, observe?: (usage: unknown, revision: unknown) => void) => Promise<string>;
 
 // No redirects, credentials in URLs, tools, streaming generation or automatic retries.
-export const gemini: Provider = async ({ key, model }, body, signal) => {
+export const gemini: Provider = async ({ key, model }, body, signal, observe) => {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
   const response = await fetch(url, {
     method: "POST", redirect: "error", cache: "no-store", signal,
@@ -29,9 +29,16 @@ export const gemini: Provider = async ({ key, model }, body, signal) => {
   });
   if (!response.ok) {
     void response.body?.cancel().catch(() => {});
-    throw new IntakeError(response.status === 429 ? "provider_rate_limit" : "provider_failure");
+    if (response.status === 429) {
+      const retry = response.headers.get("retry-after") ?? "";
+      throw new IntakeError("provider_rate_limit", /^[1-9][0-9]{0,5}$/.test(retry) ? Number(retry) : 60);
+    }
+    throw new IntakeError("provider_failure");
   }
-  const parsed = envelope.safeParse(await readJson(response, 64 * 1024, signal, "provider"));
+  const raw = await readJson(response, 64 * 1024, signal, "provider");
+  const metadata = z.object({ usageMetadata: z.unknown().optional(), modelVersion: z.unknown().optional() }).safeParse(raw);
+  if (metadata.success) observe?.(metadata.data.usageMetadata, metadata.data.modelVersion);
+  const parsed = envelope.safeParse(raw);
   if (!parsed.success) throw new IntakeError("invalid_output");
   return parsed.data.candidates[0].content.parts.map(part => part.text).join("");
 };

@@ -127,7 +127,7 @@ Dashboard consumes a read-only result contract. Use keyboard-accessible controls
 
 ## 8. HTTP contracts
 
-Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 verifies an independent in-memory owner token for publication and revocation. A private estimate expires after 24 hours. No recovery is available after the token is discarded. Production lead writes remain closed pending Task 27.
+Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 verifies an independent in-memory owner token for publication and revocation. A private estimate expires after 24 hours. No recovery is available after the token is discarded. Production lead writes default to closed and require explicit protected activation.
 
 Use App Router route handlers in the Node runtime. Validate JSON and reject unknown keys. Private responses use no-store. Mutations carry a request ID for deduplication. Scope replay records to an anonymous session and payload digest, reject conflicting reuse and never replay credentials to a different session.
 
@@ -251,13 +251,25 @@ Initial limits are design assumptions. Enforce streamed byte limits before parsi
 
 Derive IP only from a verified hosting proxy configuration. Use a rotating keyed digest in atomic Redis counters with expiry. Start with 5 intake attempts per minute and 20 per day per IP, 30 estimates per minute, 10 shares per minute and 5 lead submissions per hour. Apply both share and lead limits to report saves. Add recipient throttling and separate public-read limits. Monitor shared-network false positives. Fail closed for unguarded writes.
 
+### Implemented admission boundary
+
+The Node handlers check bounded JSON, consent and schema before paid infrastructure. Estimates and leads validate rows and assumptions before admission and run the financial engine afterward. Protected requests require the configured HTTPS Origin, direct Vercel production attestation and a single platform-provided IP. IPv6 is canonicalized and IPv4-mapped addresses share IPv4 counters. No arbitrary forwarding chain is parsed. One Upstash EVAL applies the [route policies](README.md#task-27-admission-and-release-checklist) to bounded HMAC-SHA256 keys. Windows are relative to first admission. The Redis day lasts 86,400 seconds, independent of the database UTC budget. Horizon boundaries permit bursts. Manual key rotation requires coordinating all writers.
+
+Pre-publication throttling uses share and lead counters. After commit only a new consented report can attempt separate IP and recipient admission before claim. Failures leave publication intact. The claim database constraint remains authoritative for duplicate dispatch. Distinct caller IPs cannot reset a recipient window. Neither operator-mode access nor unauthenticated reads initiate email.
+
+The fifth migration exposes only intake_budget to the server role for budget accounting. A single locked intake_control row serializes the short transactions and shutdown decision, followed by reservation then day updates. No database lock spans a model request. Shutdown rejects new reservations and releases undispatched claims on dispatch attempts. There is no public reset RPC. Check invariant_failed, observed_micro_usd and the control timestamp as migration owner. Investigate provider records and repair the bound before a reviewed manual reset.
+
+The settlement action accepts an integer observation or null for unknown billing. The database retains the original maximum in the capped ledger on a violation and records the uncapped observation separately when known. Inconsistent billing categories or revision drift can signal violation even below the monetary ceiling. Duplicate settlements with the same observation are harmless. A conflicting settlement cannot change an earlier one. A failed or ambiguous RPC never authorizes a provider retry. Failed reconciliation can strand a reservation. If a shutdown transaction itself cannot commit, the database cannot record the alert. Monitor unfinished dispatches, turn off AI on reconciliation faults and investigate before reactivation.
+
+The UTC dispatch transition defines the accounting day. A reservation crossing midnight before dispatch is released and the request fails closed. A fresh operation must reserve again. A call in flight at midnight settles against its original dispatch day regardless of provider posting date. Retain reservation identifiers and never automatically expire an uncertain charge.
+
 ### Atomic reservation protocol
 
 Define the cap as USD 5 of maximum billable intake usage authorized per UTC dispatch day across all instances. PostgreSQL is the sole authority. Redis counters cannot authorize spending.
 
 1. Calculate an integer micro-USD upper bound B rounded up from verified maximum billable units and rates, including hidden reasoning, overhead and any minimum fees. Disable calls when any bound is unknown or stale.
 2. In one transaction deduplicate the request, create the database UTC day row if absent and conditionally increment reserved by B only when settled + reserved + B ≤ 5,000,000. Insert the reservation in the same transaction. Roll back on conflict or insufficient funds. Never call Gemini before commit.
-3. Atomically transition reserved to dispatched once, checking the UTC day again. Reauthorize undisbursed work on day rollover. Disable SDK retries. A duplicate or ambiguous dispatch must never trigger another call under that reservation.
+3. Atomically transition reserved to dispatched once, checking the UTC day again. Release an undispatched reservation on rollover and require a fresh operation. Disable SDK retries. A duplicate or ambiguous dispatch must never trigger another call under that reservation.
 4. Settle once under a lock by subtracting B from reserved and adding verified actual cost rounded up to settled. If billing is uncertain, charge the full B against the day. Release only provably undispatched work. A timeout, crash or missing usage record cannot restore spendable capacity automatically.
 5. Alert on anomalies and disable intake on pricing drift. Isolate credentials and prohibit other paid paths. Reconcile against provider usage without reopening uncertain reservations.
 

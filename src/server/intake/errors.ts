@@ -18,14 +18,14 @@ const failures = {
 } as const;
 
 export class IntakeError extends Error {
-  constructor(readonly code: keyof typeof failures) {
+  constructor(readonly code: keyof typeof failures, readonly retry = 60) {
     super(code);
   }
 }
 
-export function reply(requestId: string, data: object, status = 200) {
+export function reply(requestId: string, data: object, status = 200, retry = 60) {
   const headers = new Headers({ "Cache-Control": "no-store", "X-Request-ID": requestId });
-  if (status === 429) headers.set("Retry-After", "60");
+  if (status === 429) headers.set("Retry-After", String(retry));
   return Response.json({ requestId, ...data }, { status, headers });
 }
 
@@ -33,5 +33,5 @@ export function failure(requestId: string, error: unknown) {
   const code = error instanceof IntakeError ? error.code : "internal_error";
   const [status, message] = failures[code];
   const fields = code === "invalid_request" ? ["description"] : [];
-  return reply(requestId, { error: { code, message, fields } }, status);
+  return reply(requestId, { error: { code, message, fields } }, status, error instanceof IntakeError ? error.retry : 60);
 }

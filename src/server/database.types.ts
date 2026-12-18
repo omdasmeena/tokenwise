@@ -12,6 +12,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      intake_budget: { Args: {
+        p_id: string; p_action: "reserve" | "dispatch" | "release" | "settle" | "violation";
+        p_amount: number | null;
+      }; Returns: unknown };
       save_estimate: { Args: {
         p_request: string; p_owner: string; p_payload: string; p_snapshot: string; p_preview: string;
       }; Returns: unknown };

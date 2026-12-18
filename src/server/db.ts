@@ -22,6 +22,11 @@ function connect() {
 export function createDatabase(factory = connect) {
   let client: ReturnType<typeof connect> | undefined;
   return {
+    async budget(args: Database["public"]["Functions"]["intake_budget"]["Args"]) {
+      client ??= factory();
+      const { data, error } = await client.rpc("intake_budget", args);
+      return error ? null : data;
+    },
     async saveEstimate(args: Database["public"]["Functions"]["save_estimate"]["Args"]) {
       client ??= factory();
       const { data, error } = await client.rpc("save_estimate", args);

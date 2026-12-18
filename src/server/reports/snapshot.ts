@@ -16,13 +16,18 @@ const reviews = z.record(z.string().refine(isWorkloadId), z.strictObject({
 })).refine(value => Object.keys(value).length <= maxWorkloads);
 
 // Never accept browser-calculated money. The caller supplies the server's UTC date.
-export function privateSnapshot(input: unknown, evaluationDate: string, assumptions: unknown = {}) {
+export function validateSnapshotInput(input: unknown, assumptions: unknown) {
   const rows = workloadsSchema.parse(input);
   const checked = reviews.parse(assumptions);
   for (const [id, review] of Object.entries(checked)) {
     if (!rows.some(row => row.id === id && row.task === review.task))
       throw new Error("Invalid review");
   }
+  return { rows, checked };
+}
+
+export function privateSnapshot(input: unknown, evaluationDate: string, assumptions: unknown = {}) {
+  const { rows, checked } = validateSnapshotInput(input, assumptions);
   const result = estimate(rows, evaluationDate, checked);
   if (result.status !== "estimated") throw new Error("Invalid estimate");
   return {

@@ -81,7 +81,7 @@ Errors contain `requestId` and `error` with `code`, `message` and `fields`. Inva
 
 See [.env.example](.env.example). Keep `AI_INTAKE_ENABLED=false`. Server-only `GEMINI_API_KEY` and `GEMINI_INTAKE_MODEL` have no defaults. Use a reviewed, pinned Gemini model ID supporting [generateContent](https://ai.google.dev/api/generate-content) JSON Schema output. No model was live-tested. The adapter permits one attempt with 2,048 output tokens, an eight-second deadline, a 64 KiB response envelope and 32 KiB extracted JSON. No tools or URL retrieval are configured.
 
-**No environment setting enables paid calls today.** The production route supplies neither admission guard and returns 503 for valid configured requests. Only tests inject approvals. Before deployment implement trusted-proxy per-IP throttling, exact prompt and schema token bounds (4,096 input tokens), verified model billing and atomic PostgreSQL reservation against the shared $5 UTC daily cap. Add dispatch deduplication and settlement, including conservative charging for ambiguous outcomes, as described in [ARCHITECTURE.md](ARCHITECTURE.md). The admission interface alone provides none of these protections. The UI can submit requests and show the unavailable response. Keep paid dispatch disabled until the safeguards are verified.
+**No environment setting enables paid calls today.** The route requires distributed admission and a reviewed billing profile. Only offline fixtures have approved cost evidence. Before deployment verify the complete model-specific prompt ceiling and provider billing contract. The UI can submit requests and show the unavailable response. Keep paid dispatch disabled until the safeguards are verified.
 
 ## Supabase database foundation
 
@@ -132,13 +132,13 @@ All tables use [row level security](https://supabase.com/docs/guides/database/po
 
 SQL checks snapshot envelopes. The recursive public allowlist is enforced in application code by `publicSnapshotV1` in `src/server/reports/snapshot.ts`. The publisher must build from trusted server results, validate on write and read, reconcile amounts, verify ownership, show the exact preview and require consent tied to its digest. Use the same projection for every public surface. Allow only version/date metadata, numbered rows with catalog identities, request and token volumes, routing percentages, matched savings, totals and strategy changes. Exclude names, private IDs, free text, credentials and all contact data. Do not publish private JSON. Keep historical validators when versions change. Public creation is disabled by default.
 
-The $5 daily cap is **not enforced by tables alone**. Task 27 must verify the full billable upper bound, apply persistent rate limits and lock the UTC day row in a transaction. Claim the request ID and reserve the ceiling-rounded amount only if reserved plus settled plus the bound stays within 5,000,000 micro-USD. Commit before dispatch. Recheck the UTC day and transition once to dispatched. Settle once under lock, transferring the reservation to actual charges or the full bound if uncertain. Release only provably undispatched work. Never retry ambiguous dispatches. Until these controls exist, the production route remains fail-closed.
+The $5 daily cap is **not enforced by tables alone**. The server requires a verified billable upper bound, persistent rate limits and a locked database ledger. Claim the request ID and reserve the ceiling-rounded amount only if reserved plus settled plus the bound stays within 5,000,000 micro-USD. Commit before dispatch. Recheck the UTC day and transition once to dispatched. Settle once under lock, transferring the reservation to actual charges or the full bound if uncertain. Release only provably undispatched work. Never retry ambiguous dispatches. Until these controls exist, the production route remains fail-closed.
 
 ## Private lead capture
 
 Only complete results can show a form. Both matched pricing scenarios must agree on the savings band. Estimated monthly savings including hypothetical commitment above $1,000 qualify for a fictional Meterline inquiry. Below $50 or with no qualified improvement, offer price alerts. Efficiency takes precedence. Calculation never submits contact information.
 
-**Public writes are disabled.** Production always returns 503. For a controlled API test only, use an isolated development instance configured for a disposable Supabase project with both migrations. Supply a fresh random 32-byte lowercase hex LEAD_TEST_TOKEN in the server process and the matching Authorization bearer header in a private test client. Remove it afterward. Never put it in client code, browser storage, logs or a NEXT_PUBLIC variable. The dashboard sends no operator credential. Test its success path with mocked responses. Keep AI_INTAKE_ENABLED=false. Task 27 must replace the gate with persistent admission controls including per-IP and per-recipient limits before public signup.
+**Public writes are disabled.** Production defaults to 503. For a controlled API test only, use an isolated development instance configured for a disposable Supabase project with both migrations. Supply a fresh random 32-byte lowercase hex LEAD_TEST_TOKEN in the server process and the matching Authorization bearer header in a private test client. Remove it afterward. Never put it in client code, browser storage, logs or a NEXT_PUBLIC variable. The dashboard sends no operator credential. Test its success path with mocked responses. Keep AI_INTAKE_ENABLED=false. See the Task 27 checklist before public signup.
 
 ### POST /api/leads
 
@@ -167,14 +167,14 @@ Contacts stay out of workload storage and public projections. There is no delive
 
 ## Transactional report email
 
-**Disabled by default.** The production dispatcher denies admission regardless of environment variables. No public send endpoint exists. No Resend account, domain verification or live delivery is assumed. Current Meterline and alert submissions keep email_status at not_requested.
+**Disabled by default.** The dispatcher requires protected publication and separate IP and recipient admission. No public send endpoint exists. No Resend account, domain verification or live delivery is assumed. Current Meterline and alert submissions keep email_status at not_requested.
 
 ### Operator setup before activation
 
 1. After separate approval apply [the report email migration](supabase/migrations/20261217110000_report_email.sql) once after the foundation and lead migrations. Check for preexisting dispatches or duplicate report requests first. Reconcile any historical records before adding constraints. Only service_role among API roles may execute the claim and finish functions. No direct table access is added.
 2. Verify a sending domain with Resend using its DNS instructions. Create a sending-only key restricted to that domain. Store RESEND_API_KEY and RESEND_FROM (one bare verified-domain mailbox) in server secrets. The [resend.dev testing domain](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) restricts recipients to your own account email. Use mocks for routine verification.
 3. Set APP_BASE_URL to the canonical lowercase HTTPS origin without credentials, port, path, query or fragment. Use separate credentials per environment. Never derive links from request headers or accept sender, subject, body, recipient or URL overrides.
-4. Keep REPORT_EMAIL_ENABLED=false and AI_INTAKE_ENABLED=false. Before email activation, Task 25 must publish real reports and Task 27 must authorize lead writes, enforce persistent IP and recipient limits and supply a reviewed admission guard. The flag alone cannot authorize a send. Retain a kill switch.
+4. Keep REPORT_EMAIL_ENABLED=false and AI_INTAKE_ENABLED=false. Before email activation, verify protected publication, recipient limits and the claim lifecycle in an isolated deployment. The flag alone cannot authorize a send. Retain a kill switch.
 
 ### Publication and email consent
 
@@ -192,7 +192,7 @@ A crash after claim or an unsuccessful final update may leave sending even if th
 
 ## Private estimates and unlisted reports
 
-The dashboard offers **Save and preview** only for priced or partial results. Calculation, inquiries and price alerts never publish. The production mutation routes return 503 until Task 27 adds persistent IP and recipient controls. The read page requires no account.
+The dashboard offers **Save and preview** only for priced or partial results. Calculation, inquiries and price alerts never publish. The production mutation routes return 503 unless explicitly activated with the required production safeguards. The read page requires no account.
 
 ### Setup and controlled verification
 
@@ -220,6 +220,40 @@ The card compares baseline and optimized spend within each pricing period. It sh
 The page and its generic Open Graph and X metadata share one request-scoped lookup. The X card uses summary_large_image. Configure APP_BASE_URL as the trusted HTTPS origin before production. Development also accepts HTTP loopback. Without a valid origin the page omits social image links. Request headers never choose the origin. No live publication or external image service is required.
 
 The public link grants read access to anyone who has it. Every image request checks the slug, expiry, revocation, snapshot and digest again. Unavailable images return a generic 404. HTML and PNG responses use no-store. Keep any reverse proxy or CDN from overriding it. Revoking a report blocks new reads at TokenWise. Social platforms may retain their own cached previews, and recipients may have downloaded copies.
+
+## Task 27 admission and release checklist
+
+Keep PUBLIC_MUTATIONS_ENABLED, TRUST_VERCEL_PROXY, REPORT_EMAIL_ENABLED and AI_INTAKE_ENABLED false. The deployment has no approved Gemini profile. No hosted configuration is implied.
+
+1. Review [migration five](supabase/migrations/20261218150000_intake_budget.sql) after the four existing migrations. Apply it once as migration owner after approval. Confirm RLS, no table access for API roles, and service_role-only API execution on intake_budget(uuid,text,numeric). Review the singleton intake_control row and check for unsettled historical reservations. Do not rerun previous migrations.
+2. Configure one dedicated durable Upstash Redis database shared across production instances. Disable eviction, use a single authoritative writer and test [EVAL](https://upstash.com/docs/redis/sdks/ts/commands/scripts/eval) with GET, PTTL, INCR and EXPIRE. Set UPSTASH_REDIS_REST_URL to the HTTPS database origin and UPSTASH_REDIS_REST_TOKEN to the server-only write token from [REST settings](https://upstash.com/docs/redis/features/restapi). Supply RATE_LIMIT_SECRET as independent random 32-byte lowercase hex. Never use NEXT_PUBLIC_ or log headers. Coordinate secret rotation across instances during a write freeze long enough for old windows to expire. Rotation otherwise resets quotas.
+3. Configure APP_BASE_URL as the exact public HTTPS origin, plus the existing restricted Supabase settings. Verify direct production Vercel ingress overwrites client-supplied [x-vercel-forwarded-for](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for), including duplicates and IPv6. Reject any bypass path. Only attest TRUST_VERCEL_PROXY after testing. The server also requires VERCEL=1 and VERCEL_ENV=production. Additional upstream proxies require a separate identity review. Ordinary X-Forwarded-For and X-Real-IP are ignored.
+4. Complete Task 28 privacy review and verify hosted RPC grants, Redis atomicity, edge rules and the browser release flow before enabling PUBLIC_MUTATIONS_ENABLED. Keep email and AI independently disabled. Local operator credentials work only in non-Vercel development on loopback and cannot enable mail. No environment flag can approve a Gemini model.
+
+| Protected operation | Per canonical IP unless stated |
+| --- | --- |
+| Intake | 5/minute and 20/24 hours |
+| Estimate | 30/minute |
+| Publish | 10/minute and the shared 5/hour lead quota, including saves without email |
+| Revoke | 10/minute independently so publication cannot exhaust revocation |
+| Lead | 5/hour shared with publishing |
+| Report email after commit | 5/hour plus 2/hour per normalized recipient across IPs and report IDs |
+
+The optional caps REVOKE_PER_MINUTE, REPORT_EMAIL_IP_PER_HOUR and REPORT_EMAIL_RECIPIENT_PER_HOUR may only tighten these defaults. Revocation matches the share burst allowance. Mail matches lead volume with a smaller recipient allowance to reduce inbox abuse. Plus-address aliases and shared networks need monitoring.
+
+Each fixed window starts at the first admitted attempt. One Lua command checks all applicable counters before incrementing them. The longest exhausted TTL rounded up supplies Retry-After on 429. A missing trusted identity, invalid configuration, malformed reply or Redis outage fails closed with 503. Redis has a 1.8-second deadline, no redirects, no local fallback and no automatic retry. Valid retries consume quota and keep existing database idempotency. Retry with the same publication key after the indicated delay. Only a newly committed report with separate consent attempts delivery admission. Mail denial leaves the URL usable, reports email unavailable and never claims the lead. Pending records require review and must never be drained automatically.
+
+Report HTML and PNG remain anonymous and uncached. Configure separate edge firewall limits before launch, initially 60 HTML and 20 PNG requests/minute/IP with monitored verified-crawler allowances. These proposed edge rules are external and have not been deployed. Malformed slugs skip the database and unavailable snapshots skip image rendering. Valid random slugs still cost a database lookup. Do not cache financial responses to mitigate abuse.
+
+### AI authorization budget
+
+The global ceiling is 5,000,000 integer micro-USD per database UTC dispatch day. See [the protocol](ARCHITECTURE.md#atomic-reservation-protocol) and [model evidence](PROMPTS.md). The current model approval list is empty. The cap covers authorizations through this application, subject to correct provider bounds. It cannot cap the provider invoice, delayed billing, changes to provider terms or other clients sharing a project. Use isolated provider credentials and independent usage alerts. Investigate shutdowns and ambiguous calls against provider records before any manual intervention.
+
+### Task 28 privacy decisions
+
+Public links live for 90 days. The owner can revoke only while the private estimate and in-memory token remain available for up to 24 hours. The consent screen warns about this. Treat the lack of durable takedown as a public-launch blocker. Decide between a separate revocation credential lasting through report expiry and a verified operator takedown process. Test deletion, lost credentials, forwarded links and previously fetched previews. No retention or credential policy changed here.
+
+Partial-report email leads intentionally have null complete-spend bounds. The foundation schema requires omitted bounds when a complete estimate is unavailable. Claim and rendering use the matched subtotal and disclose coverage. This avoids reporting incomplete spending as complete. If sales needs subtotals, introduce separate coverage and subtotal fields with explicit semantics in Task 28.
 
 ## Testing
 

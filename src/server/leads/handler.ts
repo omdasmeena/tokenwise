@@ -1,15 +1,20 @@
 import "server-only";
+import { trustedOrigin } from "../env";
+import { admit, denied } from "../admission";
 import type { database } from "../db";
 import { readJson, requestBytes } from "../intake/body";
 import { IntakeError } from "../intake/errors";
-import { verifyLead } from "./verify";
+import { validateLeadInput, verifyLead } from "./verify";
 
 function reply(status: number, code: string) {
   return Response.json({ code }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function submitLead(request: Request, save: typeof database.captureLead) {
-  if (request.headers.get("origin") !== new URL(request.url).origin ||
+export async function submitLead(request: Request, save: typeof database.captureLead, protect = false) {
+  let origin;
+  try { origin = protect ? trustedOrigin(process.env.APP_BASE_URL ?? "") : new URL(request.url).origin; }
+  catch { return reply(503, "safeguards_unavailable"); }
+  if (request.headers.get("origin") !== origin ||
       request.headers.get("sec-fetch-site") === "cross-site") return reply(403, "forbidden_origin");
   const encoding = request.headers.get("content-encoding");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
@@ -23,6 +28,11 @@ export async function submitLead(request: Request, save: typeof database.capture
     if (signal.aborted) return reply(408, "timeout");
     if (error instanceof IntakeError && error.code === "request_too_large") return reply(413, error.code);
     return reply(400, "invalid_json");
+  }
+  if (protect) {
+    try { validateLeadInput(body, request.headers.get("idempotency-key")); }
+    catch { return reply(422, "invalid_submission"); }
+    try { await admit(request, "lead"); } catch (error) { return denied(error); }
   }
   let args;
   try {

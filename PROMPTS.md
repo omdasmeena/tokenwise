@@ -49,11 +49,21 @@ The server independently validates the final review draft. Every field needs a s
 
 The provider schema exposes required nullable properties, enums and array bounds. Zod refinements such as inferred-key consistency and percentage precision still run locally. Acceptance of nullable unions, numeric constraints and other schema keywords by the pinned Gemini model requires a future live compatibility check.
 
-### Size and Day 4 admission
+### Request size and admission
 
 Local Node measurements use `Buffer.byteLength` on the system text and on compact `JSON.stringify` output for the schema and full generation body. With the current catalog the instruction occupies 5183 UTF-8 bytes and the schema 1559 bytes. The full body for `Support uses OpenAI gpt-6.3-astra for 1,000 monthly requests.` occupies 7377 bytes. A stress input of 2000 U+0001 characters produces 21316 bytes after escaping. The full serialized body has a 24 KiB guard.
 
-These byte counts do not establish model token usage. Day 4 must use the reservation hook's model, promptVersion and exact body, verify the complete input against the proposed 4096-token ceiling and reserve the worst-case cost including output before dispatch. Reject uncertain bounds. Recheck sizes and token accounting when the catalog, schema or prompt changes.
+These byte counts do not establish model token usage. An approved profile must use the reservation hook's model, promptVersion and exact body, verify the complete input against the proposed 4096-token ceiling and reserve the worst-case cost including output before dispatch. Reject uncertain bounds. Recheck sizes and token accounting when the catalog, schema or prompt changes.
+
+### Paid intake evidence gate
+
+The approved profile list in src/server/intake/budget.ts is empty. One generateContent request contains the system instruction, few-shot examples, catalog, user data, schema and generation configuration. It requests one JSON candidate with maxOutputTokens 2048 and sets no explicit thinking budget. Neither the byte guard nor a characters-per-token estimate proves the proposed 4096-token total input bound. The current code makes no preflight provider call.
+
+Approval requires an independently reviewed exact model and response revision, prompt version, validity deadline, standard text mode, full request coverage check, and current integer micro-USD rates per million tokens. Prove that the complete serialized request including schema, wrappers, prompt examples, escapes and provider overhead stays within the input ceiling. Establish separate conservative upper bounds for returned tokens and any hidden reasoning. Demonstrate that no tools, extra candidates, non-text modalities, cache fees, minimum charges or other billable categories escape the bound. If model-specific token counting would require another billable operation, it needs its own authorization before use. Unknown or expired evidence blocks admission.
+
+Consult Google's [token guide](https://ai.google.dev/gemini-api/docs/tokens), [GenerateContent usage metadata](https://ai.google.dev/api/generate-content) and [pricing schedule](https://ai.google.dev/gemini-api/docs/pricing). Usage fields can distinguish prompt, candidate, tool and thinking tokens. The reviewed text-only reconciliation requires consistent counts for the approved revision. Unrecognized fields, missing required counts or inconsistent totals forfeit the refund. Detected overages, unexpected tool usage and model drift trigger the shutdown path.
+
+The reservation is ceil((input ceiling x input rate + (output ceiling + thinking ceiling) x output rate) / 1,000,000) micro-USD. One final ceiling uses BigInt. As a test example, the listed Gemini 2.5 Flash-Lite standard text rates of $0.10 input and $0.40 output per million correspond to 100,000 and 400,000 micro-USD. With illustrative bounds of 4096 input, 2048 candidate and 512 thinking tokens, the charge rounds from 1433.6 to 1434 micro-USD. Verified usage of 100 input, 20 candidate and 5 thinking would settle at 20 micro-USD. The 512 assumption is synthetic. These figures grant no model approval.
 
 ## Evaluation limits
 

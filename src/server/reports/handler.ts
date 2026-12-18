@@ -2,12 +2,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { contact } from "@/contracts/lead";
+import { admit, denied, mutationMode } from "../admission";
 import { database } from "../db";
 import { dispatchReport } from "../email/dispatch";
 import { trustedOrigin } from "../env";
 import { readJson, requestBytes } from "../intake/body";
 import { IntakeError } from "../intake/errors";
-import { privateSnapshot } from "./snapshot";
+import { privateSnapshot, validateSnapshotInput } from "./snapshot";
 import { checkedPreview, digest, project } from "./projection";
 
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
@@ -45,7 +46,7 @@ type Store = Pick<typeof database, "saveEstimate" | "publish" | "revoke">;
 type Action = "estimate" | "publish" | "revoke";
 
 // The route gate is separate so tests can exercise the real validation and RPC boundary offline.
-export async function handleReport(request: Request, action: Action, store: Store, origin: string, send = dispatchReport) {
+export async function handleReport(request: Request, action: Action, store: Store, origin: string, send = dispatchReport, protect = false) {
   if (request.headers.get("origin") !== origin || request.headers.get("sec-fetch-site") === "cross-site")
     return reply(403, "forbidden_origin");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
@@ -65,6 +66,11 @@ export async function handleReport(request: Request, action: Action, store: Stor
     if (action === "estimate") {
       const input = estimate.safeParse(body);
       if (!input.success) return reply(422, "invalid_request");
+      if (protect) {
+        try { validateSnapshotInput(input.data.workloads, input.data.reviews); }
+        catch { return reply(422, "invalid_workloads"); }
+        await admit(request, action);
+      }
       let snapshot;
       try {
         snapshot = privateSnapshot(input.data.workloads, new Date().toISOString().slice(0, 10), input.data.reviews);
@@ -85,6 +91,7 @@ export async function handleReport(request: Request, action: Action, store: Stor
     if (!parsed.success) return reply(422, action === "revoke" ? "invalid_request" : "invalid_consent");
     const auth = { p_id: parsed.data.estimateId, p_owner: digest(parsed.data.ownerToken) };
     const input = action === "publish" ? share.parse(body) : null;
+    if (protect) await admit(request, action);
     const result = input ? await store.publish({ ...auth, p_request: key.data, p_share: input.shareConsent,
       p_digest: input.previewDigest, p_email: input.emailRequest?.email ?? null,
       p_email_consent: !!input.emailRequest }) : await store.revoke(auth);
@@ -97,20 +104,26 @@ export async function handleReport(request: Request, action: Action, store: Stor
     const report = published.parse(result);
     let emailStatus: string = input.emailRequest ? report.emailStatus ?? "unknown" : "not_requested";
     if (report.created && report.lead && input.emailRequest) {
-      try { emailStatus = await send(report.lead); } catch { emailStatus = "unknown"; }
+      const recipient = input.emailRequest.email;
+      try {
+        emailStatus = protect
+          ? await send(report.lead, () => admit(request, "email", recipient))
+          : await send(report.lead);
+      } catch { emailStatus = "unknown"; }
     } else if (emailStatus === "pending" && process.env.REPORT_EMAIL_ENABLED !== "true") {
       emailStatus = "disabled";
     }
     return reply(report.created ? 201 : 200, "published", { url: origin + "/r/" + report.slug, emailStatus });
-  } catch { return reply(503, "unavailable"); }
+  } catch (error) {
+    return error instanceof IntakeError ? denied(error) : reply(503, "unavailable");
+  }
 }
 
 export function reportRoute(action: Action) {
   return async (request: Request) => {
-    const token = process.env.REPORT_TEST_TOKEN;
-    if (process.env.NODE_ENV !== "development" || !token || !hex.safeParse(token).success ||
-        request.headers.get("authorization") !== "Bearer " + token) return reply(503, "disabled");
-    try { return await handleReport(request, action, database, reportOrigin()); }
+    const mode = mutationMode(request, process.env.REPORT_TEST_TOKEN);
+    if (!mode) return reply(503, "disabled");
+    try { return await handleReport(request, action, database, reportOrigin(), dispatchReport, mode === "protected"); }
     catch { return reply(503, "unavailable"); }
   };
 }
