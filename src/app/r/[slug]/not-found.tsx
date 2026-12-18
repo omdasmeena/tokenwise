@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { unavailableMetadata as metadata } from "@/server/reports/social";
+
+export { metadata };
 
 export default function ReportUnavailable() {
   return <main className="mx-auto max-w-xl space-y-4 px-5 py-12">

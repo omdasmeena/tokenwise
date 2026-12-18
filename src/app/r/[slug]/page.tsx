@@ -1,20 +1,24 @@
 import Link from "next/link";
-import type { Metadata } from "next";
+import { cache } from "react";
+import { socialMetadata } from "@/server/reports/social";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { PublicReport } from "@/components/results/PublicReport";
 import { loadReport } from "@/server/reports/handler";
 
-export const metadata: Metadata = {
-  title: "Shared cost report | TokenWise",
-  description: "A shared estimate of monthly LLM costs and qualified savings.",
-  robots: { index: false, follow: false, nocache: true },
-  referrer: "no-referrer",
-};
-
-export default async function ReportPage({ params }: { params: Promise<{ slug: string }> }) {
+type Props = { params: Promise<{ slug: string }> };
+const getReport = cache(async (slug: string) => {
   await connection();
-  const view = await loadReport((await params).slug);
+  return loadReport(slug);
+});
+
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params;
+  return socialMetadata(slug, !!await getReport(slug));
+}
+
+export default async function ReportPage({ params }: Props) {
+  const view = await getReport((await params).slug);
   if (!view) notFound();
   return <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-8">
     <Link prefetch={false} href="/" className="text-xl font-bold text-violet-800">TokenWise</Link>

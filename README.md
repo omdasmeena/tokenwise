@@ -211,6 +211,16 @@ Use uncompressed same-origin JSON up to 32 KiB with a UUIDv4 Idempotency-Key. Pr
 
 Purge expired private estimates and request keys operationally. Public snapshots survive private estimate deletion. Use the dashboard only with controlled fixtures until the production gates are reviewed.
 
+## Social previews for unlisted reports
+
+GET `/r/[slug]/opengraph-image` generates a 1200 x 630 PNG using Next.js ImageResponse and bundled Geist. The image reads only the validated public snapshot. It shows aggregate monthly USD, coverage, evaluation date and pricing catalog. Names, contact fields, raw descriptions, credentials and private IDs stay out of the image and tags.
+
+The card compares baseline and optimized spend within each pricing period. It shows qualified savings and the separate hypothetical commitment adjustment. A zero baseline omits the percentage. Partial subtotals show the priced workload count. Headline amounts use the engine's cent rounding, with extra precision for small or otherwise indistinguishable values. Very long amounts use five significant digits in scientific notation. A tilde indicates omitted nonzero digits. The report page retains exact figures.
+
+The page and its generic Open Graph and X metadata share one request-scoped lookup. The X card uses summary_large_image. Configure APP_BASE_URL as the trusted HTTPS origin before production. Development also accepts HTTP loopback. Without a valid origin the page omits social image links. Request headers never choose the origin. No live publication or external image service is required.
+
+The public link grants read access to anyone who has it. Every image request checks the slug, expiry, revocation, snapshot and digest again. Unavailable images return a generic 404. HTML and PNG responses use no-store. Keep any reverse proxy or CDN from overriding it. Revoking a report blocks new reads at TokenWise. Social platforms may retain their own cached previews, and recipients may have downloaded copies.
+
 ## Testing
 
 Run `npm test` for one pass or `npm run test:watch` during development.

@@ -125,6 +125,16 @@ The offline suite passed 267 tests across 23 files, including 21 report cases. A
 
 Headless Chrome exercised the production build at 320, 390, 768 and 1280 px using temporary browser request mocks and a server-side read RPC fixture. Checks covered manual calculation, recommendations, mixed pricing, partial subtotals, unchecked consent, separate email opt-in, failed publication and retry with the same key, clipboard contents, revocation, stale preview removal, price alert submission, AI review and manual fallback. Invalid links and two missing RPC responses representing expiry and revocation showed the unavailable page. The public HTML omitted seeded private values and included noindex. The response used no-store. No horizontal overflow, console errors or uncaught runtime errors were observed at the checked states. SQL exercised actual expiry and revocation separately. Browser mocks do not verify hosted publication, live provider behavior or multi-connection races.
 
+## Task 26 social previews
+
+Run `npm test -- tests/unit/social.test.ts` for the offline report image suite. The 19 cases include snapshot and digest validation, fixed and matched pricing, partial coverage, zero denominators, very small and large values, origin rejection, generic failures and PNG generation followed by revocation. The complete suite has 286 tests.
+
+For local production verification, build with `npm run build`. Start Next on loopback with dummy Supabase settings and a Node preload that intercepts only read_report, rejects other external requests and returns a fixture as { snapshot: view, digest: hash } from project(privateSnapshot(...)). Use a synthetic HTTPS APP_BASE_URL. Do not use hosted credentials. Request the report with a Twitterbot user agent and fetch its /opengraph-image route directly. Check the HTML head for the configured origin, PNG dimensions, alt text, noindex, no-referrer and summary_large_image. Repeat with a forged forwarded host and with a production HTTP localhost origin. The latter must yield no image tags.
+
+Check the PNG signature, IHDR dimensions, image/png and no-store headers. Inspect the card for clipping and compare values to the fixture. Return null on the next read of the same slug to simulate revocation. Also try missing or expired records, a nested private key, a thrown database error and malformed slugs. Require generic 404s with no image links or financial data. Expect one RPC per valid-format HTML request and another per image request, with none for malformed slugs.
+
+Local production checks used controlled RPC fixtures and actual Next.js responses. Visual checks covered a fixed estimate, a partial off-peak and peak pair, zero spend and very large amounts. This does not test a hosted CDN or social platform cache.
+
 ## Remaining coverage
 
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
