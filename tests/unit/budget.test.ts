@@ -111,3 +111,13 @@ test("overrun persists full observed charge and requests a global stop", async (
   await expect(reservation.settle(true)).rejects.toThrow();
   expect(ledger.mock.calls.at(-1)?.[0]).toMatchObject({ p_action: "violation", p_amount: 2010 });
 });
+
+test("ambiguous settlement can replay without another dispatch or refund", async () => {
+  const reservation = await reserveBudget(input, ledger, evidence);
+  await reservation.dispatch(new AbortController().signal);
+  ledger.mockRejectedValueOnce(new Error("connection lost")).mockResolvedValueOnce({ code: "replayed" });
+  await expect(reservation.settle(false)).rejects.toThrow();
+  await reservation.settle(false);
+  expect(ledger.mock.calls.map(([a]) => a.p_action)).toEqual(["reserve", "dispatch", "settle", "settle"]);
+  expect(ledger.mock.calls.slice(2).every(([a]) => a.p_amount === null)).toBe(true);
+});

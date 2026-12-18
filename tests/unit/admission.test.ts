@@ -5,7 +5,9 @@ import { POST as publish, DELETE } from "@/app/api/reports/route";
 import { POST as lead } from "@/app/api/leads/route";
 import { POST as intake } from "@/app/api/intake/route";
 import { database } from "@/server/db";
-import { astra } from "../fixtures/workloads";
+import { project } from "@/server/reports/projection";
+import { privateSnapshot } from "@/server/reports/snapshot";
+import { astra, date, deepseek, mistral } from "../fixtures/workloads";
 
 vi.mock("server-only", () => ({}));
 const origin = "https://app.example.org";
@@ -121,4 +123,52 @@ test("accepted requests reach restricted adapters after admission", async () => 
   expect((await estimate(request(input))).status).toBe(200);
   expect((await lead(request(alert))).status).toBe(200);
   expect(redis).toHaveBeenCalledTimes(2);
+});
+
+test("management code requests fail closed on limiter and database errors", async () => {
+  const data = { managementCode: "tw1." + "b".repeat(64) + "." + "c".repeat(64) };
+  const revoke = vi.spyOn(database, "revokeByCode").mockRejectedValue(new Error("private"));
+  redis.mockResolvedValueOnce(Response.json({ result: 7 })).mockRejectedValueOnce(new Error("private"));
+  expect((await DELETE(request(data))).status).toBe(429);
+  expect((await DELETE(request(data))).status).toBe(503);
+  expect(revoke).not.toHaveBeenCalled();
+  const outage = await DELETE(request(data));
+  expect(outage.status).toBe(503);
+  expect(await outage.text()).not.toContain("private");
+  expect(revoke).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(redis.mock.calls)).not.toContain(data.managementCode);
+});
+
+test.each(["accepted", "failed", "unknown"] as const)("protected partial publication with %s email", async status => {
+  vi.stubEnv("REPORT_EMAIL_ENABLED", "true");
+  vi.stubEnv("RESEND_API_KEY", "re_" + "x".repeat(20));
+  vi.stubEnv("RESEND_FROM", "reports@example.org");
+  const { view, hash } = project(privateSnapshot([deepseek, mistral], date))!;
+  const record = { code: "published", managed: true, slug: "a".repeat(64), lead: crypto.randomUUID() };
+  const provider = crypto.randomUUID(), dispatch = crypto.randomUUID();
+  vi.spyOn(database, "publish").mockResolvedValueOnce({ ...record, created: true, emailStatus: "pending" })
+    .mockResolvedValueOnce({ ...record, created: false, emailStatus: status });
+  const claim = vi.spyOn(database, "claimEmail").mockResolvedValue({
+    status: "claimed", dispatch, recipient: email, slug: record.slug, snapshot: view,
+  });
+  const finish = vi.spyOn(database, "finishEmail").mockResolvedValue(true);
+  redis.mockImplementation(async url => {
+    if (url === "https://test.upstash.io") return Response.json({ result: 0 });
+    if (status === "unknown") throw new DOMException("timeout", "TimeoutError");
+    return Response.json({ id: provider }, { status: status === "accepted" ? 200 : 422 });
+  });
+  const retry = request({ ...share, previewDigest: hash });
+  const first = await publish(retry.clone());
+  expect(first.status).toBe(201);
+  const result = await first.json();
+  expect(result).toMatchObject({ emailStatus: status, url: origin + "/r/" + record.slug });
+  expect(await (await publish(retry)).json()).toEqual(result);
+  expect(claim).toHaveBeenCalledExactlyOnceWith(record.lead);
+  expect(finish).toHaveBeenCalledExactlyOnceWith(dispatch, status, status === "accepted" ? provider : null);
+  expect(redis.mock.calls.map(([url]) => url)).toEqual(["https://test.upstash.io", "https://test.upstash.io",
+    "https://api.resend.com/emails", "https://test.upstash.io"]);
+  const body = String(redis.mock.calls[2][1]?.body);
+  expect(body).toContain(result.url);
+  expect(body).toContain("Partial monthly subtotal");
+  expect(body).not.toContain(result.managementCode.split(".")[2]);
 });

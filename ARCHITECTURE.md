@@ -107,13 +107,13 @@ Each public write must pass guards before expensive work. The diagram shows depe
 3. Show the exact public fields from section 14, including volumes. Explain that anyone with the URL can view them. Require an unchecked sharing consent box to be selected. Changes to results invalidate the preview and consent.
 4. The backend verifies ownership, consent and the preview version against the immutable estimate. In a transaction, create or retrieve the active report URL for that estimate.
 5. Only for email requests, store the private lead with the report reference, consent timestamp and policy version. Commit both records together. Roll back on failure.
-6. After admission and separate consent, send a transactional email containing the canonical report URL via Resend. Display the same URL and email status on screen. Saving grants no marketing permission.
+6. After admission and separate consent, send a transactional email containing the canonical report URL via Resend. Display the same URL, private management code for managed reports and email status on screen. Saving grants no marketing permission.
 
 ## 6. Data flow and trust
 
 Description → bounded server request → extraction JSON → validated partial rows with provenance → user corrections → strict confirmed rows → deterministic estimate → private snapshot → optional public projection or private lead.
 
-The manual path joins at editable rows. Editing invalidates confirmation and stale results. The browser sends usage data only. Server handlers select the catalog, recompute all prices and issue a short-lived random owner token scoped to the estimate. Keep the token in memory, store only its digest and require it for sharing or signup against an existing estimate. A public slug conveys read access only. Review is a user interaction requirement. A confirmation flag alone cannot prove a human reviewed a submission.
+The manual path joins at editable rows. Editing invalidates confirmation and stale results. The browser sends usage data only. Server handlers select the catalog, recompute all prices and issue a short-lived random owner token scoped to the estimate. Keep the token in memory, store only its digest and require it for publication. A public slug conveys read access only. Review is a user interaction requirement. A confirmation flag alone cannot prove a human reviewed a submission.
 
 ## 7. Frontend components
 
@@ -121,13 +121,13 @@ Use a Server Component for the page shell and public report. Pass a small model 
 
 WorkloadRow collects provider, model, requests/month, average input and output tokens/request, task, quality floor, repeated input prefix percentage and batch-eligible request percentage. Filter models by provider. Explain that repeated text may still miss a cache. Show the task default from section 10 and let users review, override or disable routing per row.
 
-Persist versioned structured rows in localStorage after hydration. Validate restored data, flag retired models, reset review and provide Clear draft. Exclude raw descriptions, owner tokens and contact details. Warn about shared devices. If storage fails, keep editing in memory.
+Persist versioned structured rows in localStorage after hydration. Validate restored data, flag retired models, reset review and provide Clear draft. Exclude raw descriptions, owner tokens, management codes and contact details. Warn about shared devices. If storage fails, keep editing in memory.
 
 Dashboard consumes a read-only result contract. Use keyboard-accessible controls, inline errors, a focusable review summary and a text equivalent for every chart. Mount SaveReportForm and LeadForm only after results. Public views omit owner actions.
 
 ## 8. HTTP contracts
 
-Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. Task 25 verifies an independent in-memory owner token for publication and revocation. A private estimate expires after 24 hours. No recovery is available after the token is discarded. Production lead writes default to closed and require explicit protected activation.
+Task 23 creates a new private estimate inside the lead transaction. No prior estimate ID, owner token or report link is accepted. The server discards the owner secret after hashing. Each submission UUID identifies one anonymous retry scope. The in-memory owner token authorizes publication and original-session revocation for the 24-hour private estimate. New reports also have an independent revocation capability. Production lead writes default to closed and require explicit protected activation.
 
 Use App Router route handlers in the Node runtime. Validate JSON and reject unknown keys. Private responses use no-store. Mutations carry a request ID for deduplication. Scope replay records to an anonymous session and payload digest, reject conflicting reuse and never replay credentials to a different session.
 
@@ -136,7 +136,7 @@ Use App Router route handlers in the Node runtime. Validate JSON and reject unkn
 | POST /api/intake | description | 200 partial rows, provenance, warnings and review required |
 | POST /api/estimates | confirmed rows and optional routing details | 200 totals, line plans, comparison, strategy deltas, versions, public preview and its digest, estimate ID and owner token |
 | POST /api/reports | estimate ID, owner token, preview digest, explicit sharing consent, optional emailRequest with separate consent | 201 created or 200 reused, URL and email status |
-| DELETE /api/reports | estimate ID and owner token | revoke during private estimate lifetime |
+| DELETE /api/reports | managementCode or original estimate ID and owner token | revoke one report until public expiry with code, or during private estimate lifetime with owner token |
 | GET /r/[slug] | opaque slug | 200 public HTML with metadata or 404 |
 | GET /r/[slug]/opengraph-image | same slug | dynamic image of approved aggregate fields or 404 |
 | POST /api/leads | reviewed workloads, request UUID, alert or inquiry purpose, email, optional contact fields and separate consent | 200 recorded privately without publishing |
@@ -150,13 +150,21 @@ Proposed logical tables use UTC timestamps, UUID primary keys unless specified, 
 | Table | Key fields and constraints |
 | --- | --- |
 | estimates | id, owner_digest, rows_json, result_json, catalog_version, engine_version, created_at, expires_at |
-| public_reports | slug text primary key, estimate_id unique nullable FK with ON DELETE SET NULL, public_json, created_at, expires_at, revoked_at |
+| public_reports | slug text primary key, estimate_id unique nullable FK with ON DELETE SET NULL, public_json, created_at, expires_at, revoked_at, nullable revocation_digest |
 | leads | id, estimate_id nullable FK with ON DELETE SET NULL, email, company?, role?, spend_band?, purpose, consent_at, consent_version, report_slug nullable FK with ON DELETE SET NULL, email_status, status, created_at |
 | budget_days | utc_day date primary key, reserved_micro_usd bigint, settled_micro_usd bigint, nonnegative checks and combined maximum 5,000,000 |
 | intake_reservations | request_id primary key, utc_day FK, maximum_micro_usd, charged_micro_usd?, status, created_at, dispatched_at? |
 | request_keys | session_digest, route, request_id composite primary key, payload_digest, resource_id?, status, expires_at |
 
 Index expiry columns, reservations by day and status, and lead references. Deduplicate active alerts by normalized email and purpose. Use the save request key to prevent duplicate leads and sends. Mark email as sending before dispatch and record accepted, failed or unknown afterward. Never automatically resend an ambiguous attempt.
+
+### Report ownership after estimate deletion
+
+The server computes HMAC-SHA256 keyed by the random 256-bit owner token over tokenwise:revoke:v1: followed by the lowercase estimate UUID. The private response carries tw1, the public slug and the hex MAC separated by dots. Knowledge of the slug or stored owner digest cannot reproduce the MAC. Replays with the same owner and estimate derive the same secret without a plaintext credential store. Keep this version stable for retries.
+
+Migration six wraps the existing locked publication transaction. Only a new row gets SHA-256 of the hex MAC. Mismatch aborts the transaction. Legacy null digests stay null. The server passes only the slug and digest to revoke_by_code, which locks that report, checks expiry and sets revoked_at once. Both new functions are SECURITY DEFINER with an empty search path and service_role execution among API roles. Neither anonymous reads nor email claims select the proof. Redeeming requires same-origin JSON, the protected revoke quota and an idempotency header. Row state makes repeated deletion safe even with a fresh request UUID. No estimate lookup, login or recovery service is needed to redeem a saved code.
+
+Private estimates and lead snapshots use the server engine. Publication freezes its validated public projection. HTML, social rendering and email use stored values without repricing. Matched scenarios keep qualified savings separate from the commitment discount. Partial reports omit complete lead spending bounds and disclose the priced subset. Before sending, match the claim recipient and slug to the authorized request and the checked snapshot digest to consent. A failed check records failure without sending or reversing publication.
 
 ## 10. Deterministic cost engine
 
@@ -243,7 +251,7 @@ Use HTTPS, same-origin mutation checks, secure HttpOnly SameSite session cookies
 
 Generate slugs from at least 128 random bits with a uniqueness constraint. Preview and publish the same immutable allowlist. For every numbered workload include current and proposed provider and model identifiers, monthly request count, input and output tokens per request and monthly token totals, and estimated monthly and annual savings. Include aggregate costs and savings, strategy deltas, numeric routing assumptions and versions. Exclude email, company name, role, spend band, all other contact details, raw workload descriptions, free text, credentials, private IDs and any other private information. Build the preview server-side and reject a mismatched digest or missing consent before publication. Use the same projection for HTML, dynamic Open Graph image and Twitter/X summary_large_image metadata. Build canonical links from configured origin. Mark reports noindex. Warn that forwarded links and third-party preview caches can expose shared amounts and volumes.
 
-Proposed retention for review is 24 hours for private estimates, and 90 days for shared reports. Enforce expiry and revocation on every read, including image requests. Use a documented daily manual purge for the MVP. Define contact retention, unsubscribe, deletion and processor policies before launch. Require separate opt-in for ongoing alerts. A transactional receipt must not enroll someone in marketing.
+Retention is 24 hours for private estimates, and 90 days for shared reports. Enforce expiry and revocation on every read, including image requests. Use a documented daily manual purge for the MVP. Define contact retention, unsubscribe, deletion and processor policies before launch. Require separate opt-in for ongoing alerts. A transactional receipt must not enroll someone in marketing.
 
 ## 15. Abuse controls and hard daily AI budget
 
@@ -323,7 +331,7 @@ Defer extensive load testing, advanced mail delivery and complex retention autom
 
 10,000 creations per day average about 0.116 per second. A proposed 100× burst test would exercise roughly 12 creations per second plus separate read and social-preview traffic. Test sustained and burst behavior before sizing services.
 
-Keep handlers stateless, load the versioned catalog locally, bound plan enumeration and pool database connections. Avoid a Cartesian product across independent rows. For shared tariff tiers, reprice affected groups and label any bounded search as best evaluated. Cache public projections briefly with expiry and revocation controls. Never cache private responses publicly.
+Keep handlers stateless, load the versioned catalog locally, bound plan enumeration and pool database connections. Avoid a Cartesian product across independent rows. For shared tariff tiers, reprice affected groups and label any bounded search as best evaluated. Preserve no-store and check expiry and revocation on each read. Never cache private responses publicly.
 
 At 90 days of retention, publishing every report would retain about 900,000 public snapshots. Measure snapshot sizes, index overhead, egress and mail throughput. Scale workers by queue age. The budget row serializes only paid admissions and settlements. Keep network calls outside transactions. The daily cap may force most users onto manual intake.
 

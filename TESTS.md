@@ -139,7 +139,7 @@ Local production checks used controlled RPC fixtures and actual Next.js response
 
 Run `npm test -- tests/unit/admission.test.ts tests/unit/budget.test.ts` offline. Fixtures exercise production flags, IP canonicalization, forged headers, route quotas, TTL propagation, email admission after commit, outage handling, exact cost bounds, missing and expired model evidence, dispatch ordering, usage reconciliation, rollover, ambiguous failure and shutdown. The full suite includes the 286 earlier cases.
 
-For SQL-only verification, apply the five migrations in order to an empty disposable cluster with the three Supabase roles and run every tests/integration/*.sql script as migration owner. The budget script checks privileges, RLS, transaction rollback, the exact 5,000,000 ceiling, one micro-USD excess, duplicate transitions, prior-day release, unknown charges and persistent shutdown. Never run these fixtures on hosted data.
+For SQL-only verification, apply all six migrations in order to an empty disposable cluster with the three Supabase roles and run every tests/integration/*.sql script as migration owner. The budget script checks privileges, RLS, transaction rollback, the exact 5,000,000 ceiling, one micro-USD excess, duplicate transitions, prior-day release, unknown charges and persistent shutdown. Never run these fixtures on hosted data.
 
 For the optional local integration runners, use a separate temporary tool directory with pg and fengari installed there. Supply a PostgreSQL bin directory containing initdb and pg_ctl. Run from the repository root with these commands, replacing both placeholders.
 
@@ -152,8 +152,37 @@ The Lua runner executes the actual script with simulated Redis commands and chec
 
 Local production checks used dummy secrets, isolated intercepted Upstash and Supabase responses and simulated direct ingress. Estimate, publish, revoke and lead HTTP requests returned 429 with Retry-After 317 on denial, 503 on outage and 200/201 on acceptance. Optional email stayed disabled. A separate injected unit fixture exercised recipient denial. The static JS scan and sampled responses showed no tested server secrets. Chrome at 390 and 1280 px exercised controlled intake cooldown, budget exhaustion, infrastructure failure, manual fallback, estimator, leads and report sharing. AI error responses were simulated in the browser. Real report HTML and PNG rendering used mocked public reads. Verify deployed ingress, edge limits, Upstash behavior, hosted RPC exposure and provider billing separately before release.
 
+## Task 28 release verification
+
+The offline suite passed 347 tests across 27 files, including all 332 earlier cases. The production build, lint, TypeScript and whitespace checks passed. No live Gemini, Resend or hosted database calls were part of these checks.
+
+Run the native budget-race runner above for all six migrations and six rollback scripts, including revocation.sql. It now also invokes report-race.mjs. PostgreSQL 19 with 16 connections produced one publication, one associated lead with matching complete spend bounds and one claim. The other 15 claim attempts saw sending. Concurrent retries and revocations ended with no public read or republication. The original dispatch could still record unknown. The rollback cases cover permissions, legacy owners, rejected digest changes, bad consent data, expired and deleted estimates, public expiry, idempotency and partial spending fields. Single-session PGlite passed separately.
+
+For a repeatable two-session UI regression, build locally, start Next on 127.0.0.1 port 38128 with activation disabled, and install playwright-core in an isolated tool directory. Use an installed Chromium browser. The script intercepts API traffic and clipboard writes, closes the publisher context and accepts only the management code from the new session.
+
+```text
+npm run build
+npm run start -- -H 127.0.0.1 -p 38128
+node tests/integration/revocation-browser.mjs <tool-directory> <browser-executable>
+```
+
+A broader temporary harness ran the production UI in headless Chrome and Edge at 320, 390, 768 and 1280 px. Both use Chromium. It intercepted mutations, passed estimate, report and lead requests through the real handlers with disposable PGlite RPCs, and supplied stored public reads to the production HTML and image routes. Admission and transport failures were injected separately. The clipboard was simulated. No horizontal overflow appeared in sampled states. Keyboard opening, consent validation and manual fallback worked. This was a functional check, without formal accessibility certification.
+
+| Journey | Local result |
+| --- | --- |
+| A | Multiple rows, reload, input checks, calculations, charts and recommendations passed. |
+| B | At 320 px on both browsers, normalized fixture output with inferred and missing fields required edits and explicit import before calculation. |
+| C | At 320 px on both browsers, timeout, invalid output, rate limit, budget exhaustion and safeguards outage displayed feedback and allowed manual fallback. |
+| D | Preview consent, copied link and code, duplicate publication, independent public view, private sentinel exclusion and PNG signature passed. |
+| E | After publisher close and private deletion, bad proof failed, valid proof and repeat succeeded, HTML became unavailable and PNG returned 404. |
+| F | Both CTA branches, consent, simulated throttling, retry and duplicate submission passed. Handler tests cover invalid input. |
+| G | Simulated accepted, failed and unknown outcomes preserved the report and suppressed duplicate sends. Protected route tests separately exercise Redis admission, recipient binding, Resend transport and finish with mocked dependencies. |
+| H | Production HTTP checks covered disabled gates, origin rejection and generic no-store 404s for corrupt and failed reads. Handler, admission and SQL tests covered invalid ownership, forged headers, missing Redis, outages and cross-report credentials. |
+
+release.test.ts compares the dashboard with the serialized projection, public component, social card inputs and email for complete, multi-row, variable and partial results. Existing social and dashboard tests cover zero denominators. Unavailable-only inputs produce no public projection. The tests do not reprice historical reports.
+
 ## Remaining coverage
 
-The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser interaction, persistence, accessibility, database concurrency and external integrations need separate tests.
+The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser and PostgreSQL checks run separately from Vitest. Verify production ingress, CDN, hosted privileges and external integrations before activation.
 
 Live extraction accuracy, distributed hosted failure modes and account-level billing remain unverified.

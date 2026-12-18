@@ -65,6 +65,10 @@ Consult Google's [token guide](https://ai.google.dev/gemini-api/docs/tokens), [G
 
 The reservation is ceil((input ceiling x input rate + (output ceiling + thinking ceiling) x output rate) / 1,000,000) micro-USD. One final ceiling uses BigInt. As a test example, the listed Gemini 2.5 Flash-Lite standard text rates of $0.10 input and $0.40 output per million correspond to 100,000 and 400,000 micro-USD. With illustrative bounds of 4096 input, 2048 candidate and 512 thinking tokens, the charge rounds from 1433.6 to 1434 micro-USD. Verified usage of 100 input, 20 candidate and 5 thinking would settle at 20 micro-USD. The 512 assumption is synthetic. These figures grant no model approval.
 
+### Task 28 activation review
+
+No GEMINI_INTAKE_MODEL was configured in the reviewed environment. No revision, applicable tariff or provable maximum charge can be assigned. The [thinking controls](https://ai.google.dev/gemini-api/docs/thinking) vary by model. Do not infer a reasoning ceiling from the response limit. System instructions count toward input usage. Recheck the linked pricing, token and API documentation before approving any revision, at the evidence deadline, and on each prompt, schema, model, billing mode or tariff change. Invalidate affected evidence immediately. Reconcile actual usage only after reservation. Keep the allowlist empty and inference disabled until every bound above is documented and tested.
+
 ## Evaluation limits
 
 [Prompt tests](tests/unit/prompt.test.ts) replay fixtures and [intake tests](tests/unit/intake.test.ts) exercise mocked boundaries. Neither measures Gemini accuracy, injection resistance in live inference or provider schema acceptance. Compact examples save space but cover limited phrasing. Lexical checks may discard valid paraphrases or miss negation, shared values, ambiguous aliases and incorrect associations within a sentence. The sentinel cannot detect silent omissions by the model. A large valid workload list may exceed the output ceiling and be rejected.

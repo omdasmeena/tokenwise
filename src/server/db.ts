@@ -32,9 +32,14 @@ export function createDatabase(factory = connect) {
       const { data, error } = await client.rpc("save_estimate", args);
       return error ? null : data;
     },
-    async publish(args: Database["public"]["Functions"]["publish_report"]["Args"]) {
+    async publish(args: Database["public"]["Functions"]["publish_managed_report"]["Args"]) {
       client ??= factory();
-      const { data, error } = await client.rpc("publish_report", args);
+      const { data, error } = await client.rpc("publish_managed_report", args);
+      return error ? null : data;
+    },
+    async revokeByCode(args: Database["public"]["Functions"]["revoke_by_code"]["Args"]) {
+      client ??= factory();
+      const { data, error } = await client.rpc("revoke_by_code", args);
       return error ? null : data;
     },
     async revoke(args: Database["public"]["Functions"]["revoke_report"]["Args"]) {

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { maxWorkloads, type ModelOption, type WorkloadDraft } from "@/contracts/workload";
 import { validateWorkloads } from "@/contracts/workloadSchema";
 import { useWorkloadDraft } from "@/hooks/useWorkloadDraft";
+import { RevokeReport } from "@/components/conversion/RevokeReport";
 import { Intake } from "./Intake";
 import { WorkloadRow } from "./WorkloadRow";
 import { Icon } from "@/components/ui/Icon";
@@ -196,6 +197,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
         <p id="calculation-error" className="warning mt-4" role="alert" tabIndex={-1}>{visible.error}</p>)}
       <p className="hint mt-6 text-center">Drafts stay in this browser. Reset workloads before leaving a shared device.</p>
     </div>
+    <RevokeReport />
     </>
   );
 }

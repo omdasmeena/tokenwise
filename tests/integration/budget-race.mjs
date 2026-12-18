@@ -1,5 +1,6 @@
 // Run only with a disposable tool directory. Creates its own fresh loopback
 // cluster, never uses DATABASE_URL, and leaves the stopped cluster for inspection.
+import { reportRace } from "./report-race.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -45,6 +46,7 @@ try {
     assert.equal(new Set(clients.map(c => c.processID)).size, 16);
   } finally { clients.forEach(c => c.release()); }
 
+  await reportRace(pool);
   const race = fn => Promise.all(ids.map(fn));
   const first = await race(id => operation(id, "reserve", 500000));
   assert.equal(first.filter(x => x === "reserved").length, 10);

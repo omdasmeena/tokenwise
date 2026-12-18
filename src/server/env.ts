@@ -32,7 +32,7 @@ export function emailConfig() {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;
   if (!key || !/^re_[A-Za-z0-9_-]{16,256}$/.test(key) ||
-      !from || from.length > 254 || !z.email().safeParse(from).success)
+      !from || from.toLowerCase().endsWith("@resend.dev") || from.length > 254 || !z.email().safeParse(from).success)
     throw new Error("Email configuration unavailable");
   return { key, from, origin: trustedOrigin(process.env.APP_BASE_URL ?? "") };
 }

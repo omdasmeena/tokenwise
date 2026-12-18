@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { contact } from "@/contracts/lead";
 import { admit, denied, mutationMode } from "../admission";
@@ -14,12 +14,15 @@ import { checkedPreview, digest, project } from "./projection";
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const estimate = z.strictObject({ workloads: z.array(z.unknown()).min(1).max(20), reviews: z.record(z.string(), z.unknown()) });
 const owner = z.strictObject({ estimateId: z.uuid(), ownerToken: hex });
+const management = z.strictObject({
+  managementCode: z.string().regex(/^tw1\.[a-f0-9]{64}\.[a-f0-9]{64}$/),
+});
 const share = owner.extend({
   previewDigest: hex, shareConsent: z.literal(true),
   emailRequest: z.strictObject({ email: contact.shape.email, consent: z.literal(true) }).optional(),
 });
 const published = z.strictObject({
-  code: z.literal("published"), slug: hex, created: z.boolean(), lead: z.uuid().nullable(),
+  code: z.literal("published"), slug: hex, created: z.boolean(), managed: z.boolean().optional(), lead: z.uuid().nullable(),
   emailStatus: z.enum(["pending", "sending", "accepted", "failed", "unknown"]).nullish(),
 });
 const errors = { conflict: 409, stale_preview: 409, expired: 410, unauthorized: 404, gone: 410, invalid_consent: 422 };
@@ -42,7 +45,7 @@ export async function loadReport(slug: string, read = database.readReport) {
   } catch { return null; }
 }
 
-type Store = Pick<typeof database, "saveEstimate" | "publish" | "revoke">;
+type Store = Pick<typeof database, "saveEstimate" | "publish" | "revoke"> & Partial<Pick<typeof database, "revokeByCode">>;
 type Action = "estimate" | "publish" | "revoke";
 
 // The route gate is separate so tests can exercise the real validation and RPC boundary offline.
@@ -87,12 +90,25 @@ export async function handleReport(request: Request, action: Action, store: Stor
       return reply(200, "saved", { estimateId: saved.id, ownerToken: token,
         preview: preview.view, previewDigest: preview.hash, result: snapshot.result_json });
     }
+    if (action === "revoke" && body && typeof body === "object" && "managementCode" in body) {
+      const parsed = management.safeParse(body);
+      if (!parsed.success) return reply(422, "invalid_request");
+      if (protect) await admit(request, action);
+      const [, slug, secret] = parsed.data.managementCode.split(".");
+      const result = await store.revokeByCode?.({ p_slug: slug, p_revocation: digest(secret) });
+      const { code } = z.strictObject({ code: z.enum(["revoked", "unauthorized"]) }).parse(result);
+      return reply(code === "revoked" ? 200 : 404, code);
+    }
     const parsed = (action === "revoke" ? owner : share).safeParse(body);
     if (!parsed.success) return reply(422, action === "revoke" ? "invalid_request" : "invalid_consent");
     const auth = { p_id: parsed.data.estimateId, p_owner: digest(parsed.data.ownerToken) };
     const input = action === "publish" ? share.parse(body) : null;
     if (protect) await admit(request, action);
-    const result = input ? await store.publish({ ...auth, p_request: key.data, p_share: input.shareConsent,
+    // The random owner token is the HMAC key. Replays reproduce the capability
+    // without keeping either bearer credential in the database.
+    const secret = input ? createHmac("sha256", input.ownerToken)
+      .update("tokenwise:revoke:v1:" + input.estimateId.toLowerCase()).digest("hex") : "";
+    const result = input ? await store.publish({ ...auth, p_revocation: digest(secret), p_request: key.data, p_share: input.shareConsent,
       p_digest: input.previewDigest, p_email: input.emailRequest?.email ?? null,
       p_email_consent: !!input.emailRequest }) : await store.revoke(auth);
     const failure = z.object({ code: z.enum(Object.keys(errors) as (keyof typeof errors)[]) }).safeParse(result);
@@ -107,13 +123,18 @@ export async function handleReport(request: Request, action: Action, store: Stor
       const recipient = input.emailRequest.email;
       try {
         emailStatus = protect
-          ? await send(report.lead, () => admit(request, "email", recipient))
+          ? await send(report.lead, () => admit(request, "email", recipient), {
+            slug: report.slug, recipient, previewDigest: input.previewDigest,
+          })
           : await send(report.lead);
       } catch { emailStatus = "unknown"; }
     } else if (emailStatus === "pending" && process.env.REPORT_EMAIL_ENABLED !== "true") {
       emailStatus = "disabled";
     }
-    return reply(report.created ? 201 : 200, "published", { url: origin + "/r/" + report.slug, emailStatus });
+    return reply(report.created ? 201 : 200, "published", {
+      url: origin + "/r/" + report.slug, emailStatus,
+      managementCode: report.managed ? "tw1." + report.slug + "." + secret : undefined,
+    });
   } catch (error) {
     return error instanceof IntakeError ? denied(error) : reply(503, "unavailable");
   }

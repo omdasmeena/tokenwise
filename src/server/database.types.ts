@@ -19,10 +19,11 @@ export type Database = {
       save_estimate: { Args: {
         p_request: string; p_owner: string; p_payload: string; p_snapshot: string; p_preview: string;
       }; Returns: unknown };
-      publish_report: { Args: {
+      publish_managed_report: { Args: {
         p_id: string; p_owner: string; p_request: string; p_digest: string;
-        p_share: boolean; p_email: string | null; p_email_consent: boolean;
+        p_share: boolean; p_email: string | null; p_email_consent: boolean; p_revocation: string;
       }; Returns: unknown };
+      revoke_by_code: { Args: { p_slug: string; p_revocation: string }; Returns: unknown };
       revoke_report: { Args: { p_id: string; p_owner: string }; Returns: unknown };
       read_report: { Args: { p_slug: string }; Returns: unknown };
       claim_report_email: { Args: { p_lead: string }; Returns: unknown };

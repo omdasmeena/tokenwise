@@ -5,7 +5,9 @@ import { sendReport } from "@/server/email/resend";
 import { escapeHtml, reportEmail } from "@/server/email/template";
 import { emailNotice } from "@/contracts/email";
 import { catalogVersion } from "@/domain/catalog/types";
-import { astra, date } from "../fixtures/workloads";
+import { project } from "@/server/reports/projection";
+import { privateSnapshot } from "@/server/reports/snapshot";
+import { astra, date, deepseek, mistral } from "../fixtures/workloads";
 
 vi.mock("server-only", () => ({}));
 const origin = "https://reports.example.org";
@@ -166,4 +168,27 @@ test("matched qualified savings use exact costs and omit undefined percentages",
   expect(text).toContain("Estimated monthly savings $0.000016 (50%)");
   expect(text).not.toContain("$0.00 (");
   expect(text).not.toMatch(/Infinity|NaN/);
+});
+
+test("production delivery rejects the onboarding sender", () => {
+  vi.stubEnv("RESEND_FROM", "onboarding@resend.dev");
+  expect(emailConfig).toThrow();
+});
+
+test.each(["valid", "recipient", "slug", "previewDigest"])("partial dispatch binding %s", async field => {
+  const { view, hash } = project(privateSnapshot([deepseek, mistral], date))!;
+  const { store } = setup({ ...claimed, snapshot: view });
+  const binding = { recipient, slug, previewDigest: hash, ...(field === "valid" ? {} : { [field]: "different" }) };
+  const run = createDispatcher({ store, binding, send: sendReport, admit: async () => true });
+  transport.mockResolvedValueOnce(Response.json({ id: provider }));
+  const status = field === "valid" ? "accepted" : "failed";
+  expect(await run(lead)).toBe(status);
+  expect(await run(lead)).toBe(status);
+  expect(transport).toHaveBeenCalledTimes(field === "valid" ? 1 : 0);
+  if (field === "valid") {
+    const body = JSON.parse(String(transport.mock.calls[0][1]?.body));
+    for (const value of ["Partial monthly subtotal", "$231", "$462", origin + "/r/" + slug])
+      expect(body.text).toContain(value);
+    expect(body.html).not.toContain("tw1.");
+  }
 });

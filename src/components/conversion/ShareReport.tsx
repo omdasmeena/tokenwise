@@ -22,6 +22,8 @@ const messages = new Map([
 export function ShareReport({ context }: { context: LeadContext }) {
   const [saved, setSaved] = useState<Saved>();
   const [link, setLink] = useState("");
+  const [code, setCode] = useState("");
+  const [showCode, setShowCode] = useState(false);
   const [email, setEmail] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,8 @@ export function ShareReport({ context }: { context: LeadContext }) {
     try {
       const data = form && new FormData(form);
       const auth = saved && { estimateId: saved.estimateId, ownerToken: saved.ownerToken };
-      const body = JSON.stringify(action === "save" ? context : action === "revoke" ? auth : {
+      const body = JSON.stringify(action === "save" ? context : action === "revoke" ?
+        (code ? { managementCode: code } : auth) : {
         ...auth, previewDigest: saved?.previewDigest, shareConsent: data?.has("shareConsent"),
         emailRequest: email ? { email: data?.get("email"), consent: data?.has("emailConsent") } : undefined,
       });
@@ -53,6 +56,8 @@ export function ShareReport({ context }: { context: LeadContext }) {
         if (["expired", "stale_preview", "unauthorized", "gone"].includes(result.code)) {
           setSaved(undefined);
           setLink("");
+          setCode("");
+          setShowCode(false);
           setEmail(false);
           retry.current = null;
         }
@@ -67,11 +72,14 @@ export function ShareReport({ context }: { context: LeadContext }) {
           typeof result.url === "string" && result.url.startsWith(location.origin + "/r/") &&
           /^[a-f0-9]{64}$/.test(result.url.slice(location.origin.length + 3))) {
         setLink(result.url);
+        setCode(result.managementCode ?? "");
         setNotice("Report published. " + emailNotice(result.emailStatus));
       } else if (action === "revoke" && result.code === "revoked") {
         setSaved(undefined);
         setEmail(false);
         setLink("");
+        setCode("");
+        setShowCode(false);
         setNotice("Public link revoked.");
       } else throw new Error();
       retry.current = null;
@@ -99,10 +107,27 @@ export function ShareReport({ context }: { context: LeadContext }) {
         }}>Copy link</button>
         <button type="button" disabled={busy} onClick={() => submit("revoke")}>Revoke public link</button>
       </div>
+      {code ? <div className="space-y-3 rounded-xl bg-violet-50 p-4 text-sm">
+        <h4 className="font-semibold">Save your private management code</h4>
+        <p>Anyone with this code can revoke the report for its full 90-day lifetime. Keep it separate from the public link.
+          Save it before editing, recalculating or leaving this page. We cannot recover a lost code.</p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className={button} disabled={busy} onClick={async () => {
+            try { await navigator.clipboard.writeText(code); setNotice("Private code copied. Store it securely."); }
+            catch { setShowCode(true); setNotice("Select the private code below to copy it manually."); }
+          }}>Copy private code</button>
+          <button type="button" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
+            {showCode ? "Hide private code" : "Show private code"}
+          </button>
+        </div>
+        {showCode && <input className="w-full rounded border bg-white p-2" readOnly autoComplete="off"
+          aria-label="Your private management code" onFocus={event => event.target.select()} value={code} />}
+        <p>To revoke later, open TokenWise and choose Revoke a shared report.</p>
+      </div> : <p className="warning">This older report has no management code. Revoke here before leaving and within 24 hours of saving.</p>}
     </> : <>
       <PublicReport view={saved.preview} />
       <p className="warning">Anyone with the link can view these details for 90 days. Forwarded copies and third-party previews may persist. Names and contacts stay private.
-        Revoke here within 24 hours. Editing, recalculating or leaving this page loses the revoke control and does not remove a published report.</p>
+        Stay here until publication finishes, then save the private code to revoke later. It cannot be recovered.</p>
       <form aria-label="Share report" onSubmit={event => { event.preventDefault(); void submit("share", event.currentTarget); }}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm">
           <label><input type="checkbox" name="shareConsent" required /> I agree to publish this exact preview.</label>
