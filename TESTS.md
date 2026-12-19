@@ -11,6 +11,18 @@ Use Node.js 22.16 (the version tested here) and npm. Run `npm ci` to install the
 | `npm test -- tests/unit/processing.test.ts` | Run one test file |
 | `npx tsc --noEmit` | Check TypeScript separately from test execution |
 
+## Continuous integration
+
+The [workflow](.github/workflows/ci.yml) runs the [local reproduction sequence](README.md#continuous-integration) in order on Ubuntu 24.04. Checkout does not persist Git credentials. The job has only contents read permission. Actions are pinned to release commits. Recheck each upstream tag and commit when updating pins. The cache covers npm downloads only. The ignored next-env.d.ts and .next/types are generated with `npx next typegen` so a clean checkout checks route declarations and layout props before the build.
+
+Public mutations, Vercel proxy trust, AI intake and report email are explicitly false. Keep application secrets and environment files out of CI. Tests simulate provider responses and isolated configurations in memory. The standard `pull_request` event runs without a privileged target workflow. No deployment step or artifact upload is configured.
+
+- **Automatic checks** include locked installation, ESLint, Next type generation, TypeScript, all Vitest files under tests matching the configured .test.ts pattern and a production build. The Task 33 local reference is 351 passing cases across 28 files. The count can grow without editing the workflow.
+- **Manual release checks** use the Task 27 and 28 instructions below for disposable native PostgreSQL, six migration and SQL suites, concurrency races, simulated Lua and browser revocation. PGlite is a separate serial check. Even the lightweight Lua fixture requires Fengari outside the application lockfile. Keep those tools separate until a reproducible integration toolchain is maintained. Recheck the revised Lua on isolated real Redis. Verify hosted grants, proxy identity, edge rules, CDN revocation, approved AI billing and sender delivery separately.
+- **Failure handling** stops execution on the first error. Inspect the failing step, reproduce from a fresh checkout and rerun after correcting the cause. A superseded run is cancelled. For installation failures check registry access and lockfile consistency. For font errors check HTTPS access to fonts.googleapis.com and fonts.gstatic.com. Keep the production build mandatory. Never supply production credentials to resolve a test failure.
+
+Local validation used a clean Windows x64 Git export of f65e1d7 with Node 22.16.0 and npm 10.9.2, without .env.local or cached Next output. The npm install reported ESLint peer warnings. Review development dependency advisories separately with npm audit. GitHub-hosted Ubuntu execution remains pending until the workflow is pushed and run.
+
 ## Task 32 release audit
 
 On 2026-12-19, **351 tests in 28 Vitest files passed** on Windows x64 with Node 22.16.0, npm 10.9.2 and Vitest 4.0.15. No skips or todos. The starting suite had 349 cases. SQL, Lua and browser runs are separate from this count. Earlier task totals below are historical.

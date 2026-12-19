@@ -2,6 +2,8 @@
 
 Spend less on AI. Build more.
 
+[![TokenWise CI](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml)
+
 ## Overview
 
 TokenWise is a free web application that helps developers,
@@ -262,6 +264,23 @@ Identical authorized publication retries return the same code. If the code is lo
 3. Review retention, expiry cleanup, contact deletion and unsubscribe procedures. Keep activation separate from deployment. Check user-facing closed/test notices before opening signup or publication. Require the verified sender and a separate approved model profile for the respective optional features. No activation is part of this change.
 
 Partial-report email leads intentionally have null complete-spend bounds. The foundation schema requires omitted bounds when a complete estimate is unavailable. Claim and rendering use the matched subtotal and disclose coverage. This avoids reporting incomplete spending as complete. If sales needs subtotals, introduce separate coverage and subtotal fields with explicit semantics.
+
+## Continuous integration
+
+[TokenWise CI](.github/workflows/ci.yml) checks pushes to main, pull requests targeting main and manual runs from the Actions tab. A new run supersedes an older run on the same ref. One Ubuntu 24.04 job uses Node 22.x, read-only repository access and a 20-minute timeout. The npm download cache uses package-lock.json. Each run installs dependencies from scratch.
+
+To reproduce locally, use a fresh checkout with Node 22.13 or newer in the 22.x line. Leave local environment files out of the checkout. No application credentials are required.
+
+```sh
+npm ci
+npm run lint
+npx next typegen
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+Next generates route declarations before TypeScript runs. Vitest runs once. The build downloads Geist and Geist Mono from Google Fonts. See [test scope and troubleshooting](TESTS.md#continuous-integration) for the release checks outside CI. The badge reflects GitHub's published status once the workflow runs. CI does not deploy.
 
 ## Testing
 
