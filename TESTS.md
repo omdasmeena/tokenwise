@@ -21,7 +21,45 @@ Public mutations, Vercel proxy trust, AI intake and report email are explicitly 
 - **Manual release checks** use the Task 27 and 28 instructions below for disposable native PostgreSQL, six migration and SQL suites, concurrency races, simulated Lua and browser revocation. PGlite is a separate serial check. Even the lightweight Lua fixture requires Fengari outside the application lockfile. Keep those tools separate until a reproducible integration toolchain is maintained. Recheck the revised Lua on isolated real Redis. Verify hosted grants, proxy identity, edge rules, CDN revocation, approved AI billing and sender delivery separately.
 - **Failure handling** stops execution on the first error. Inspect the failing step, reproduce from a fresh checkout and rerun after correcting the cause. A superseded run is cancelled. For installation failures check registry access and lockfile consistency. For font errors check HTTPS access to fonts.googleapis.com and fonts.gstatic.com. Keep the production build mandatory. Never supply production credentials to resolve a test failure.
 
-Local validation used a clean Windows x64 Git export of f65e1d7 with Node 22.16.0 and npm 10.9.2, without .env.local or cached Next output. The npm install reported ESLint peer warnings. Review development dependency advisories separately with npm audit. GitHub-hosted Ubuntu execution remains pending until the workflow is pushed and run.
+Local validation used a clean Windows x64 Git export of f65e1d7 with Node 22.16.0 and npm 10.9.2, without .env.local or cached Next output. The npm install reported ESLint peer warnings. Review development dependency advisories separately with npm audit. The first hosted result is recorded in the dependency audit below.
+
+## Task 33.1 dependency security audit
+
+On 2026-12-19, npm reported four affected package entries (two critical, one high, one moderate). The underlying records contain 15 distinct GitHub advisories (two critical, four high, eight moderate, one low). Count each GHSA once even when both Vitest and its mocker are listed. npm groups findings by package and propagates dependency risks. The table gives the ranges for the installed major lines and their first fixes.
+
+| GitHub advisory | Severity | Package | Affected range | Fixed | Exposure |
+| --- | --- | --- | --- | --- | --- |
+| [GHSA-5xrq-8626-4rwp](https://github.com/advisories/GHSA-5xrq-8626-4rwp) | Critical | vitest | `>=4.0.0 <4.1.0` | 4.1.0 | UI server file access and execution |
+| [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) | Moderate | vitest and @vitest/mocker | `>=2.1.0 <4.1.11` | 4.1.11 | Redirect mock file read |
+| [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) | Moderate | @vitest/mocker | `>=2.1.0-beta.7 <4.1.12` | 4.1.12 | Manual mock registration injection |
+| [GHSA-mw96-cpmx-2vgc](https://github.com/advisories/GHSA-mw96-cpmx-2vgc) | High | rollup | `>=4.0.0 <4.59.0` | 4.59.0 | Output path traversal during file writes |
+| [GHSA-4w7w-66w2-5vf9](https://github.com/advisories/GHSA-4w7w-66w2-5vf9) | Moderate | vite | `>=7.0.0 <=7.3.1` | 7.3.2 | Optimized dependency source maps |
+| [GHSA-v2wj-q39q-566r](https://github.com/advisories/GHSA-v2wj-q39q-566r) | High | vite | `>=7.1.0 <=7.3.1` | 7.3.2 | Query-based file deny bypass |
+| [GHSA-p9ff-h696-f583](https://github.com/advisories/GHSA-p9ff-h696-f583) | High | vite | `>=7.0.0 <=7.3.1` | 7.3.2 | Dev server WebSocket file access |
+| [GHSA-v6wh-96g9-6wx3](https://github.com/advisories/GHSA-v6wh-96g9-6wx3) | Moderate | vite | `>=7.0.0 <=7.3.4` | 7.3.5 | Windows editor launch and NTLM disclosure |
+| [GHSA-fx2h-pf6j-xcff](https://github.com/advisories/GHSA-fx2h-pf6j-xcff) | Moderate | vite | `>=7.0.0 <=7.3.4` | 7.3.5 | Windows alternate path file access |
+| [GHSA-698v-4r3x-3vcv](https://github.com/advisories/GHSA-698v-4r3x-3vcv) | Moderate | vite | `>=7.0.0 <=7.3.6` | 7.3.7 | Windows editor command escaping |
+| [GHSA-r825-w8mm-5pxw](https://github.com/advisories/GHSA-r825-w8mm-5pxw) | Moderate | vite | `>=7.0.0 <=7.3.6` | 7.3.7 | Editor argument interpretation |
+| [GHSA-587h-7wmj-h5pm](https://github.com/advisories/GHSA-587h-7wmj-h5pm) | High | vite | `>=7.0.0 <=7.3.6` | 7.3.7 | Windows editor file check bypass |
+| [GHSA-9jrq-w75r-8gcw](https://github.com/advisories/GHSA-9jrq-w75r-8gcw) | Low | vite | `>=7.0.0 <=7.3.6` | 7.3.7 | Custom middleware cross-origin script execution |
+| [GHSA-rq7h-c2jc-7f22](https://github.com/advisories/GHSA-rq7h-c2jc-7f22) | Moderate | vite | `>=7.0.0 <=7.3.6` | 7.3.7 | Non-Windows file allowlist bypass |
+| [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) | Critical | vite | `>=7.0.0 <7.3.8` | 7.3.8 | Network-exposed development server execution |
+
+### Decision and exposure
+
+Only one direct devDependency changed. Vitest 4.0.15 became 4.1.12, the first 4.x release bringing the patched @vitest/mocker 4.1.12 (previously 4.0.15). The lockfile selects Vite 7.3.8 over 7.2.7 and its Rollup dependency 4.59.0 over 4.53.3. Both remain transitive. Vitest's Vite range accepts 7.x and Vite's Rollup range accepts 4.59.0. No overrides, audit exclusions or forced fixes. Vite requires updated esbuild binaries. Vitest's assertion library requires @standard-schema/spec 1.1.0, also compatible with Redux Toolkit. npm regenerated optional platform entries. Direct runtime requirements are unchanged.
+
+- **Local development.** The app runs Next.js. Vitest uses Vite for transforms, with Node tests and no configured browser mocks, UI server, custom Vite middleware or exposed API. The server and editor advisories require reachable tooling or specific editor interactions. Windows-specific paths matter on developer machines. Keep watch sessions private. Never run untrusted changes alongside credentials.
+- **CI.** The job executes repository code once with vitest run on Ubuntu. No editor or listening UI is requested. Rollup output writes would require an affected build path with untrusted output names. The app builds with Next.js Turbopack. No such output path was identified. Keep untrusted jobs isolated and without application secrets.
+- **Production.** The four packages are outside the production dependency tree. No deployed testing server is intended. Review changes to deployment packaging or build scripts separately.
+
+### Verification
+
+Reproduce with `npm ci`, `npm ls vitest vite rollup @vitest/mocker`, `npm audit --json` and `npm audit --omit=dev --json`. Run the [CI sequence](README.md#continuous-integration). Use `npm outdated` for maintenance planning. Available newer majors alone do not justify upgrading them during a targeted patch.
+
+The full audit fell from four affected packages to zero. The production-only audit remained at zero. Audit results reflect the registry at check time and do not establish absence of unknown vulnerabilities. npm 10.9.2 encountered an internal peer resolution error when generating the update. npm 11 resolved the lockfile in isolation. A clean install with npm 10.9.2 succeeded without special peer flags. Pre-existing ESLint plugin peer warnings remain.
+
+A fresh Windows x64 export with Node 22.16.0, no .env.local, no provider credentials and all four activation flags false passed lint, Next type generation, TypeScript 5.9.3, 351 tests in 28 files in one terminating run, and the Next.js 16.5.1 production build. The existing alias, Node environment and CI commands required no changes. The [hosted CI run](https://github.com/omdasmeena/tokenwise/actions/runs/50467873656) passed on 765975e before these changes. Hosted verification of the new lockfile is pending.
 
 ## Task 32 release audit
 
