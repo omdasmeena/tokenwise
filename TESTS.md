@@ -11,9 +11,65 @@ Use Node.js 22.16 (the version tested here) and npm. Run `npm ci` to install the
 | `npm test -- tests/unit/processing.test.ts` | Run one test file |
 | `npx tsc --noEmit` | Check TypeScript separately from test execution |
 
+## Task 32 release audit
+
+On 2026-12-19, **351 tests in 28 Vitest files passed** on Windows x64 with Node 22.16.0, npm 10.9.2 and Vitest 4.0.15. No skips or todos. The starting suite had 349 cases. SQL, Lua and browser runs are separate from this count. Earlier task totals below are historical.
+
+### Assignment traceability
+
+The original assignment file was unavailable. This maps the supplied minimums and [architecture verification plan](ARCHITECTURE.md#16-verification-plan) to executed cases. Names are searchable in `tests/unit/<file>.test.ts`. Rows 1 through 8 alone identify eight distinct Vitest tests, including six financial and two structured-response checks.
+
+| Requirement | File and test | Independent check |
+| --- | --- | --- |
+| 1. Baseline | baseline · A and B price fixed workloads at their own tariffs | 150M input × $8/M + 50M output × $40/M = $3,200. Two workloads total $19,200. |
+| 2. Exact token pricing | money · per-million tariffs retain precision at zero, one and enormous volumes | One token at $0.0000000123/M costs $0.0000000000000123. |
+| 3. Cache | processing · standalone caching at 1024 tokens substitutes reads and writes exactly once | $0.032768 + $0.0008192 + $0.02048 + $0.016 = $0.0700672. |
+| 4. Batch | processing · three requests at 50% leave two standard requests | One batch request plus two standard costs $0.08. |
+| 5. Combined strategies | processing · joint tariffs price both groups without stacking independent savings | $0.0350336 + $0.0175168 = $0.0525504. |
+| 6. No double counting | attribution · core and five-stage waterfalls independently telescope in both periods | Signed marginal changes sum to the baseline less final spend. The last change is one fifth of residual spend. |
+| 7. Valid extraction | intake-provider · A - partial extraction requires human review before calculation | Accept draft, preserve provenance and block calculation. |
+| 8. Invalid extraction | intake-provider · B - one invalid row blocks the entire payload and financial fields never escape | Reject mixed rows, unsupported enums and financial injection. |
+| Routing and ranking | routing · reviewed %i%% split keeps fractional requests with the primary, recommendations · cap four passing models at three with stable ID ties regardless of discovery order | Seven requests at 40% split into two easy and five primary. Reversing discovery preserves the top three. |
+| Multi-provider totals | baseline · C keeps both DeepSeek periods and D excludes only unpriced expenditure | Partial $19,431 to $19,662 with null complete total. |
+| Commitment and annualization | dashboard · replacement and commitment preserve the assignment reference case and exact charges | $1,200 × 0.8 = $960. Saving $2,240/month gives 70% and $26,880/year. |
+| Presentation | release · dashboard, persisted preview, HTML, social and email scenarios agree %# | Cross-check representations against the same frozen result. See independent amounts above. |
+| Conversion | dashboard · savings prompts use strict unrounded boundaries and agreement across periods | Efficient takes priority. $50 and $1,000 are standard. Disagreement suppresses the prompt. |
+| Ownership and privacy | release · independent requests use only the saved capability after private state is gone, social · image is a real non-cacheable PNG and rechecks revocation | Replay, cross-report rejection, digest isolation and image denial. |
+| Admission | admission · route policies propagate the actual longest TTL before any persistence | 429 with Retry-After 317 and no persistence. |
+| Budget concurrency | integration/budget-race.mjs · reservation race | Ten of sixteen 500,000 micro-USD reservations fit. Six are denied. |
+| Landing | landing · landing link targets a focusable estimator with visible manual input | One heading, working fragment and manual calculation control. |
+
+### Corrections and test quality
+
+- **Input precision.** The new leads case `lossy JSON quantities cannot become eligible lead inputs` reproduced HTTP 200 on an invalid fractional count. Strict JSON reads now compare decimal values before accepting parsed numbers. A rounded fraction or underflow fails before persistence. Exact 1e5 still works. A malformed Redis result that underflows to zero must fail closed.
+- **Counter integrity.** The original Lua accepted negative counters and could reach a later invalid increment after writing an earlier key. Check all stored counter strings before writes. The expanded fixture exercises negative, fractional, zero, padded and malformed counters plus recovery and separate window exhaustion.
+- **Budget timing.** The new budget case `evidence expiring during dispatch retains the full reservation without inference` advances a controlled clock during the RPC. SQL separately verifies a prior-day dispatch settles 30 of 100 micro-USD on its original day, identical replay succeeds and a conflicting amount fails. The $5 daily ceiling controls application admissions only. It cannot guarantee provider billing.
+- **Defense in depth.** Extended the independent integer conservation loop to check nonnegative expenditure and strict savings for each shortlisted recommendation in both periods. Added efficient-priority and conflicting threshold assertions. The SQL privilege sweep now also checks empty definer search paths.
+- **Isolation.** Parameterized boundary cases cover distinct outcomes. Retained overlapping adapter, route and SQL tests because mocked stores cannot establish locks or grants. Rendering comparisons share the production projection and need the independent price fixtures above. Tests use local stubs, restored clocks and reset stores. The shuffled run passed with seed 32. SQL races use the real UTC clock, so investigate a run straddling midnight before attributing it to concurrency.
+
+### Reproduction and limits
+
+Run from the repository root after the initial setup above.
+
+```text
+npm test
+npm test -- --sequence.shuffle --sequence.seed=32
+npm run lint
+npx tsc --noEmit
+npm run build
+git diff --check
+```
+
+Follow the **Task 27** commands below for the isolated Lua and native database runners, and **Task 28** for the independent-session browser test. The temporary tooling used pg 8.23.1, Fengari 0.1.5 and playwright-core 1.66.1. The production build may require access to the existing Google fonts.
+
+- Native PostgreSQL 19 passed all six migrations, six SQL scripts and 16-connection report, claim and budget races. PGlite 0.6.3 passed the same migrations and scripts serially. To repeat the latter, initialize a fresh in-memory PGlite instance, execute the role and default grant setup in budget-race.mjs, then execute each sorted migration and SQL fixture with db.exec on that instance.
+- Fengari ran the actual Lua with simulated Redis commands. No local Redis server was available. Recheck the revised script against isolated real Redis before activation, including simultaneous calls, automatic expiry and eviction settings. Earlier hosted Upstash verification predates this revision.
+- The Chrome revocation regression passed with intercepted API and clipboard operations. Temporary production smoke checks in Chrome and Edge at 320, 390, 768 and 1280 px covered the estimator link, manual fallback, calculation, both lead branches, overflow and unavailable-report noindex. No external provider or hosted database was exercised.
+- No compatible Vitest coverage provider was installed. Node's raw V8 output lacked application source entries. No reliable percentage is available. Verify deployed origin and proxy identity, hosted grants, edge limits, CDN revocation, sender delivery and an approved Gemini billing profile separately. Provider acceptance alone cannot establish delivery.
+
 ## Layout and fixtures
 
-Vitest runs in Node. The alias in `vitest.config.ts` resolves `@/` to `src/` as in `tsconfig.json`. Tests exercise the real validation and pricing modules. Shared workloads in `tests/fixtures/workloads.ts` use the reviewed 2026-12-15-r2 catalog and explicitly evaluate on 2026-12-15 unless testing another date. No fixture reads the clock.
+Vitest runs in Node. The alias in `vitest.config.ts` resolves `@/` to `src/` as in `tsconfig.json`. Tests exercise the real validation and pricing modules. Shared workloads in `tests/fixtures/workloads.ts` use the reviewed 2026-12-15-r2 catalog and explicitly evaluate on 2026-12-15 unless testing another date. Financial fixtures pin their evaluation date. HTTP handlers and SQL accounting can use the current UTC date.
 
 | Files in `tests/unit/` | Checks |
 | --- | --- |
@@ -79,14 +135,14 @@ Run `npm test -- tests/unit/database.test.ts` offline. The suite checks URL and 
 
 On an **empty disposable** PostgreSQL database with Supabase roles, apply the foundation migration and run [tests/integration/database.sql](tests/integration/database.sql) as the migration owner. The script uses fixtures, temporary grants and role switches inside a transaction ending in rollback. Use a dedicated session, stop on the first error and roll back if interrupted. Never run it against live data. With psql connected to the disposable database, use `psql -X -v ON_ERROR_STOP=1 -f tests/integration/database.sql`.
 
-The SQL checks cover all six tables, client ACLs, absence of permissive policies, role-based reads and writes, exact spend bounds, alert deduplication, owner expiry, replay keys, duplicate reservations, UTC dispatch and accounting constraints. A read-only inspection in the dashboard should return six rows with RLS enabled and both access flags false.
+The foundation checks cover its six tables, client ACLs, absence of permissive policies, role-based reads and writes, exact spend bounds, alert deduplication, owner expiry, replay keys, duplicate reservations, UTC dispatch and accounting constraints. After all migrations, a read-only inspection in the dashboard should return seven rows with RLS enabled and both access flags false.
 
 ```sql
 select relname, relrowsecurity,
   has_any_column_privilege('anon', oid, 'SELECT,INSERT,UPDATE') as anon_access,
   has_any_column_privilege('authenticated', oid, 'SELECT,INSERT,UPDATE') as user_access
 from pg_class where relnamespace = 'public'::regnamespace
-and relname in ('estimates','public_reports','leads','request_keys','budget_days','intake_reservations');
+and relname in ('estimates','public_reports','leads','request_keys','budget_days','intake_reservations','intake_control');
 ```
 
 Local verification used PGlite 0.6.3 (embedded PostgreSQL 19) with stand-in anon, authenticated and BYPASSRLS service_role roles and permissive initial default grants. This exercises real PostgreSQL semantics in one session. It does not verify hosted Supabase defaults, PostgREST exposure, secret connectivity or concurrent accounting. Repeat on a disposable hosted project and use the README probe. See the Task 27 section for native PostgreSQL concurrency checks.

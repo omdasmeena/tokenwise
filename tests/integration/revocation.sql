@@ -22,6 +22,9 @@ declare
   result jsonb;
   legacy text;
 begin
+  if exists (select from pg_proc where pronamespace='public'::regnamespace and prosecdef
+    and not coalesce(proconfig @> array['search_path=""'], false))
+    then raise exception 'Unsafe definer search path'; end if;
   foreach actor in array array['anon','authenticated','service_role'] loop
     for fn in select oid::regprocedure from pg_proc where pronamespace='public'::regnamespace and prosecdef loop
       if has_function_privilege(actor,fn,'execute') <> (actor='service_role') then raise exception 'RPC ACL'; end if;

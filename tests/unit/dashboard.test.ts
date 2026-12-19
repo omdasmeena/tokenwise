@@ -101,6 +101,8 @@ test("savings prompts use strict unrounded boundaries and agreement across perio
     expect(messageFor({ offPeak: value, peak: value }, false)).toBe(expected);
   expect(messageFor({ offPeak: "500", peak: "1001" }, false)).toBeNull();
   expect(messageFor({ offPeak: "50", peak: "50" }, true)).toBe("efficient");
+  expect(messageFor({ offPeak: "1001", peak: "2000" }, true)).toBe("efficient");
+  expect(messageFor({ offPeak: "49.99", peak: "50" }, false)).toBeNull();
 });
 
 test("edited or replaced rows cannot show a stale dashboard", () => {

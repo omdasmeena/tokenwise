@@ -35,6 +35,9 @@ local retry = 0
 for i,key in ipairs(KEYS) do
   local count = redis.call('GET',key)
   if count then
+    -- Validate every counter before INCR. Redis does not roll back earlier
+    -- writes when a later counter contains a malformed integer.
+    if not string.match(count, '^[1-9][0-9]*$') then return -1 end
     local ttl = redis.call('PTTL',key)
     if ttl < 0 then return -1 end
     if tonumber(count) >= tonumber(ARGV[2*i-1]) then retry = math.max(retry,ttl,1) end
@@ -94,7 +97,7 @@ export async function admit(request: Request, policy: Policy, recipient?: string
       void response.body?.cancel().catch(() => {});
       throw new Error();
     }
-    const data = await readJson(response, 1024, signal, "provider");
+    const data = await readJson(response, 1024, signal, "provider", true);
     if (!data || typeof data !== "object" || !("result" in data) || "error" in data ||
         typeof data.result !== "number" || !Number.isSafeInteger(data.result) ||
         data.result < 0 || data.result > 86400) throw new Error();

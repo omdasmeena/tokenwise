@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { ValidatedWorkload } from "@/contracts/workloadSchema";
+import { rank } from "@/domain/cost/rank";
 import type { Rate } from "@/domain/catalog/types";
 import { astra, audit, cacheRow, deepseek, reviewed, units } from "../fixtures/workloads";
 
@@ -28,6 +29,13 @@ test("all generated plans conserve traffic and reconcile both period ledgers", (
     const { plans } = audit(row, { ...reviewed, task: row.task });
     const base = plans.find(p => p.strategies.length === 0);
     if (!base) throw new Error("Missing unchanged plan");
+    const ranked = rank(plans);
+    for (const candidate of ranked.recommendations) {
+      expect(candidate.status).toBe("qualified");
+      for (const period of ["offPeak", "peak"] as const) {
+        expect(units(candidate.costs[period])).toBeLessThan(units(base.costs[period]));
+      }
+    }
     const total = BigInt(row.monthlyRequests);
     const tenths = BigInt(row.batchEligible.toFixed(1).replace(".", ""));
     for (const plan of plans) {
@@ -67,6 +75,7 @@ test("all generated plans conserve traffic and reconcile both period ledgers", (
       expect(batch, where).toBe(plan.strategies.includes("batch") ? total * tenths / BigInt(1000) : BigInt(0));
       for (const period of ["offPeak", "peak"] as const) {
         const expenditure = units(plan.costs[period]);
+        expect(expenditure, where).toBeGreaterThanOrEqual(BigInt(0));
         expect(expenditure * BigInt(1000000), where).toBe(ledger[period]);
         expect(units(plan.savings[period].usd), where).toBe(units(base.costs[period]) - expenditure);
       }

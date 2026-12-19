@@ -85,8 +85,9 @@ test("route policies propagate the actual longest TTL before any persistence", a
 test("timeout, outage and invalid limiter responses stay private", async () => {
   redis.mockRejectedValueOnce(new DOMException("sensitive", "TimeoutError"))
     .mockResolvedValueOnce(Response.json({ error: "sensitive" }, { status: 500 }))
-    .mockResolvedValueOnce(Response.json({ result: -1 }));
-  for (let i = 0; i < 3; i++) {
+    .mockResolvedValueOnce(Response.json({ result: -1 }))
+    .mockResolvedValueOnce(new Response('{"result":1e-999}'));
+  for (let i = 0; i < 4; i++) {
     const response = await estimate(request(input));
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("sensitive");

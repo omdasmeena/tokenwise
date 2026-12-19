@@ -134,3 +134,19 @@ test("SDK submits only to the lead RPC and rejects unexpected responses", async 
     vi.unstubAllEnvs();
   }
 });
+
+test("lossy JSON quantities cannot become eligible lead inputs", async () => {
+  const { save } = repository();
+  const raw = JSON.stringify(inquiry);
+  for (const body of [
+    raw.replace('"monthlyRequests":100000', '"monthlyRequests":100000.000000000001'),
+    raw.replace('"batchEligible":0', '"batchEligible":1e-999'),
+    raw.replace('"repeatedPrefix":0', '"repeatedPrefix":0.10000000000000001'),
+  ]) {
+    expect(body).not.toBe(raw);
+    expect((await submitLead(request(body), save)).status).toBe(400);
+  }
+  expect(save).not.toHaveBeenCalled();
+  const exact = raw.replace('"monthlyRequests":100000', '"monthlyRequests":1e5');
+  expect((await submitLead(request(exact), save)).status).toBe(200);
+});

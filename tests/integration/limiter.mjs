@@ -12,7 +12,7 @@ local counters,ttl={},{}
 KEYS={'minute','daily'}
 ARGV={'5','60','20','86400'}
 redis={call=function(op,key,value)
-  if op=='GET' then return counters[key] end
+  if op=='GET' then return counters[key] and tostring(counters[key]) end
   if op=='PTTL' then return ttl[key] end
   if op=='INCR' then counters[key]=(counters[key] or 0)+1; return counters[key] end
   if op=='EXPIRE' then ttl[key]=tonumber(value)*1000; return 1 end
@@ -33,6 +33,14 @@ counters.minute=nil
 assert(admit()==201 and counters.minute==nil)
 ttl.daily=-1
 assert(admit()==-1)
-print('Lua limits, TTL, atomic denial and missing expiry passed')
+ttl.daily=60000
+for _,bad in ipairs({'-1','1.5','0','01','broken'}) do
+  counters.daily=bad
+  assert(admit()==-1 and counters.minute==nil and counters.daily==bad)
+end
+counters.daily=19
+assert(admit()==0 and counters.minute==1 and counters.daily==20)
+assert(admit()==60 and counters.minute==1)
+print('Lua limits, TTL, atomic denial and invalid counters passed')
 `;
 if (lauxlib.luaL_dostring(state, to_luastring(fixture))) throw Error(to_jsstring(lua.lua_tostring(state, -1)));

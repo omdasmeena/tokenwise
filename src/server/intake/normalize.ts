@@ -38,7 +38,7 @@ export function normalize(text: string, description: string) {
   if (typeof text !== "string" || text.length > outputBytes ||
       Buffer.byteLength(text) > outputBytes) invalid();
   let raw: unknown;
-  try { raw = providerJson(text, true); } catch { invalid(); }
+  try { raw = providerJson(text, "extraction"); } catch { invalid(); }
   const result = extraction.safeParse(raw);
   if (!result.success) invalid();
 

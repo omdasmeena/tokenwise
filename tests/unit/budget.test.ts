@@ -121,3 +121,19 @@ test("ambiguous settlement can replay without another dispatch or refund", async
   expect(ledger.mock.calls.map(([a]) => a.p_action)).toEqual(["reserve", "dispatch", "settle", "settle"]);
   expect(ledger.mock.calls.slice(2).every(([a]) => a.p_amount === null)).toBe(true);
 });
+
+test("evidence expiring during dispatch retains the full reservation without inference", async () => {
+  const deadline = Date.parse(tariff.validUntil);
+  const now = vi.spyOn(Date, "now").mockReturnValue(deadline - 1);
+  try {
+    ledger.mockResolvedValueOnce({ code: "reserved" }).mockImplementationOnce(async () => {
+      now.mockReturnValue(deadline);
+      return { code: "dispatched" };
+    });
+    expect((await handleIntake(request(), controls, provider)).status).toBe(503);
+    expect(provider).not.toHaveBeenCalled();
+    expect(ledger.mock.calls.map(([a]) => [a.p_action, a.p_amount])).toEqual([
+      ["reserve", 1434], ["dispatch", null], ["settle", null],
+    ]);
+  } finally { now.mockRestore(); }
+});

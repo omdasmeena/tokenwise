@@ -1,9 +1,10 @@
--- Disposable database as migration owner, with all five migrations.
+-- Disposable database as migration owner, with all six migrations.
 begin;
 do $$
 declare
   k uuid := gen_random_uuid();
   b uuid := gen_random_uuid();
+  inflight uuid := gen_random_uuid();
   prior uuid := gen_random_uuid();
   d date := (clock_timestamp() at time zone 'UTC')::date;
   actor text;
@@ -21,10 +22,18 @@ begin
   exception when raise_exception then null; end;
   if exists(select from public.intake_reservations where request_id=k) or exists(select from public.budget_days)
     then raise exception 'Rollback'; end if;
-  insert into public.budget_days(utc_day,reserved_micro_usd) values(d-1,50);
+  insert into public.budget_days(utc_day,reserved_micro_usd) values(d-1,150);
+  -- A completed provider call belongs to its dispatch day even after midnight.
+  insert into public.intake_reservations(request_id,utc_day,maximum_micro_usd,status,created_at,dispatched_at)
+    values(inflight,d-1,100,'dispatched', (d-1)::timestamp at time zone 'UTC',
+      (d-1)::timestamp at time zone 'UTC' + interval '12 hours');
   insert into public.intake_reservations(request_id,utc_day,maximum_micro_usd,created_at)
     values(prior,d-1,50,clock_timestamp()-interval '24 hours');
   set local role service_role;
+  if public.intake_budget(inflight,'settle',30)->>'code' is distinct from 'settled'
+    or public.intake_budget(inflight,'settle',30)->>'code' is distinct from 'replayed'
+    or public.intake_budget(inflight,'settle',31)->>'code' is distinct from 'conflict'
+    then raise exception 'Previous day settlement'; end if;
   if public.intake_budget(prior,'dispatch')->>'code' <> 'released'
     or public.intake_budget(prior,'dispatch')->>'code' <> 'duplicate'
     or public.intake_budget(k,'reserve',0)->>'code' <> 'invalid'
@@ -61,7 +70,7 @@ begin
   if not exists(select from public.intake_reservations where request_id=b and invariant_failed
       and observed_micro_usd=51 and charged_micro_usd=50)
     or not exists(select from public.budget_days where utc_day=d and reserved_micro_usd=0 and settled_micro_usd=5000000)
-    or exists(select from public.budget_days where utc_day=d-1 and reserved_micro_usd<>0)
+    or not exists(select from public.budget_days where utc_day=d-1 and reserved_micro_usd=0 and settled_micro_usd=30)
     then raise exception 'Ledger'; end if;
 end;
 $$;

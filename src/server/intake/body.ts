@@ -4,9 +4,23 @@ import { IntakeError } from "./errors";
 export const requestBytes = 32 * 1024;
 export const outputBytes = 32 * 1024;
 
+// Compare decimal values before schema validation. JSON.parse can round a
+// fractional request count to an integer or underflow a nonzero share to zero.
+// Normalize the scale without expanding large exponents.
+function decimalKey(token: string) {
+  const [mantissa, exponent = "0"] = token.split(/[eE]/);
+  const [whole, fraction = ""] = mantissa.split(".");
+  const digits = (whole + fraction).replace(/^-?0*/, "");
+  if (!digits) return "0";
+  const scale = Number(exponent) - fraction.length + digits.length;
+  let end = digits.length;
+  while (digits[end - 1] === "0") end--;
+  return digits.slice(0, end) + "e" + scale;
+}
+
 // Parse syntax first, then inspect original tokens before trusting JS's
 // last-key-wins and number rounding behavior. Both inputs are byte bounded.
-export function providerJson(text: string, extraction = false): unknown {
+export function providerJson(text: string, mode: "provider" | "extraction" | "exact" = "provider"): unknown {
   const value: unknown = JSON.parse(text);
   const stack: Set<string>[] = [];
   const tokens = /"(?:[^"\\]|\\.)*"(\s*:)?|[{}]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
@@ -19,7 +33,9 @@ export function providerJson(text: string, extraction = false): unknown {
       if (keys.has(key) || ["__proto__", "constructor", "prototype"].includes(key))
         throw new IntakeError("invalid_output");
       keys.add(key);
-    } else if (extraction && token[0] !== '"' && (
+    } else if (mode === "exact" && token[0] !== '"' && decimalKey(token) !== decimalKey(String(Number(token)))) {
+      throw new IntakeError("invalid_json");
+    } else if (mode === "extraction" && token[0] !== '"' && (
       !/^\d+(?:\.\d0*)?$/.test(token) ||
       (Number.isInteger(Number(token)) && /\.[1-9]/.test(token))
     )) {
@@ -31,7 +47,7 @@ export function providerJson(text: string, extraction = false): unknown {
 }
 
 export async function readJson(message: Request | Response, limit: number, signal: AbortSignal,
-  side: "request" | "provider", strictRequest = false): Promise<unknown> {
+  side: "request" | "provider", exactNumbers = false): Promise<unknown> {
   const bad = new IntakeError(side === "request" ? "invalid_json" : "invalid_output");
   const large = new IntakeError(side === "request" ? "request_too_large" : "invalid_output");
   const length = message.headers.get("content-length");
@@ -57,7 +73,8 @@ export async function readJson(message: Request | Response, limit: number, signa
       size += chunk.value.byteLength;
     }
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size));
-    return side === "provider" || strictRequest ? providerJson(text) : JSON.parse(text);
+    if (exactNumbers) return providerJson(text, "exact");
+    return side === "provider" ? providerJson(text) : JSON.parse(text);
   } catch (error) {
     if (signal.aborted) throw signal.reason;
     throw error instanceof IntakeError ? error : bad;
