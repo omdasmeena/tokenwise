@@ -78,6 +78,9 @@ function Overview({ data, partial }: { data: Dashboard; partial: boolean }) {
         : <p className="card">Expenditure components unavailable.</p>}
       <Figure title="Savings waterfall" kind="waterfall" marks={waterfall} partial={partial} />
     </div>
+    <p className="hint">The waterfall compares model changes and routing first because they determine which
+      cache and batch rates apply. Each step shows only the change from the previous plan. The hypothetical
+      20% discount applies once to the remaining cost.</p>
 
   </>;
 }
@@ -134,8 +137,10 @@ export function ResultsDashboard({ result, context }: { result: Estimate; contex
               </div>)}
           </dl>
           <p className="text-sm text-teal-800">{item.selected.strategies.length ?
-            "Qualified · " + item.selected.strategies.join(" + ") + " · " +
-              [...new Set(item.selected.allocations.map(a => a.id))].join(", ") : "Priced · No qualified improvement"}
+            "Use " + item.selected.strategies.join(" + ") + " with " +
+              [...new Set(item.selected.allocations.map(a => a.id))].join(", ") +
+              " for the lowest worst-case monthly cost among plans that meet your quality requirement." :
+            "Keep the current plan because no qualified alternative costs less in every pricing scenario."}
           </p>
           {item.trial && <p className="text-sm text-amber-900">Conditional trial available in plan details. Excluded from totals.</p>}
         </> : <p className="warning">Unavailable · {item.status === "unavailable" && item.message}</p>}

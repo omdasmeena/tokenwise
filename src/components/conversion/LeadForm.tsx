@@ -92,7 +92,7 @@ export function LeadForm({ purpose, context, efficient }: {
             "I agree to receive ongoing email alerts about model price changes."}</span>
         </label>
         <button type="submit" className="rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {meterline ? "Submit inquiry" : "Register interest in price alerts"}
+          {meterline ? "Request a call with Meterline" : "Register interest in price alerts"}
         </button>
       </fieldset>
     </form>}

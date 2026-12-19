@@ -52,6 +52,8 @@ function Option({ plan, period, selected, rank }: {
       {a.segment === "easy" ? "Route easy requests to " : a.segment === "primary" ? "Use for primary traffic · " :
         plan.strategies.includes("replacement") ? "Switch to " : "Keep "}
       {a.provider} · {models[a.id].name}
+      <span className="hint block">{a.assessment.status === "unchanged" ? "Current model" :
+        a.assessment.evidence.grade ? "Quality tier: " + a.assessment.evidence.grade : "Quality tier unverified"}</span>
     </p>)}
     <p className="mt-3 text-sm">{trial ? "Potential savings if evaluation passes" : "Estimated monthly savings"}</p>
     <p className="text-xl font-semibold tracking-tight">{usd(change.amount)}

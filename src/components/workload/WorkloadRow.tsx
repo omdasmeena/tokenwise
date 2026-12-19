@@ -200,7 +200,7 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
           hint="Share of input tokens repeated at the start of prompts. Repetition doesn’t guarantee cache hits." />
         <Percentage source={source} title={title} row={row} edit={edit} field="batchEligible"
           error={message("batchEligible")} touch={() => touch("batchEligible")} label="Batch-eligible requests"
-          hint="Share of requests that can run asynchronously and wait for a response." />
+          hint="Share of requests that can wait up to 24 hours for a response." />
       </div>
     </section>
   );
