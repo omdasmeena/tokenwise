@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { Estimator } from "@/components/workload/Estimator";
 import { Icon } from "@/components/ui/Icon";
 import type { ModelOption } from "@/contracts/workload";
 import { isModelAvailable } from "@/domain/catalog/eligibility";
 import { models } from "@/domain/catalog/models";
 import { cachePolicies, hasRate, pricedModes, prices } from "@/domain/catalog/prices";
+
+export const metadata: Metadata = {
+  title: "Free LLM Cost Calculator and Optimizer | TokenWise",
+  description: "Estimate monthly LLM API costs across providers. Compare model changes, caching, batching and routing using published rates. No account required.",
+};
 
 const options: ModelOption[] = Object.values(models)
   .filter(model => isModelAvailable(model.id, true))
@@ -84,9 +90,10 @@ export default function Home() {
               <Icon name="help" /> How it works
             </summary>
             <div className="guide">
-              Enter one workload for each model and usage pattern. Use monthly request totals
-              and average token counts from your provider. You can edit multiple workloads
-              here. Calculate your monthly baseline at standard rates. Drafts save locally in this browser when storage is available.
+              Enter monthly requests and average input and output tokens for each workload.
+              Choose a quality requirement, then calculate your baseline. Review pricing sources
+              and assumptions before trying a change. Catalog rates can change and savings are estimates.
+              Drafts save locally in this browser when storage is available.
             </div>
           </details>
         </div>
@@ -94,10 +101,24 @@ export default function Home() {
       <main className="shell pb-12">
         <div className="hero">
           <Wave />
-          <h1 className="relative text-3xl font-semibold tracking-[-0.045em] sm:text-[40px]">LLM cost optimizer</h1>
-          <p className="relative mt-2 text-slate-600">Estimate your monthly API costs at standard rates.</p>
+          <div className="relative max-w-lg min-[960px]:max-w-[54%]">
+            <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[40px]">Where could you cut LLM costs?</h1>
+            <p className="mt-2 text-slate-600">
+              Estimate monthly API spend across providers. See when switching models, caching,
+              batching or routing could lower your bill.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <a href="#estimator" className="inline-flex min-h-11 items-center rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-4">
+                Estimate my costs
+              </a>
+              <span className="text-sm text-slate-600">Free. No account required.</span>
+            </div>
+          </div>
         </div>
-        <Estimator options={options} />
+        <section id="estimator" tabIndex={-1} aria-label="LLM cost estimator" className="scroll-mt-4">
+          <p className="mb-2 text-sm text-slate-600">Use manual input to calculate costs. AI intake is currently unavailable.</p>
+          <Estimator options={options} />
+        </section>
       </main>
     </>
   );
