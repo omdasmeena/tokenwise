@@ -80,6 +80,11 @@ try {
   await form.locator("summary").press("Enter");
   const field = form.locator("input");
   const submit = form.getByRole("button", { name: "Revoke link permanently" });
+  await field.fill(retained);
+  fresh.once("dialog", dialog => dialog.dismiss());
+  await submit.press("Enter");
+  assert(await field.inputValue() === retained && await submit.evaluate(el => el === document.activeElement));
+  fresh.on("dialog", dialog => dialog.accept());
   for (const value of [retained.replace(slug, hex()), retained, retained]) {
     await field.fill(value);
     const completed = fresh.waitForResponse(r => r.request().method() === "DELETE");

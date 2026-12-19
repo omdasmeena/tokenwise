@@ -45,9 +45,9 @@ function Option({ plan, period, selected, rank }: {
     <p className="text-xs font-semibold tracking-wide">
       {rank && "#" + rank + " · "}{trial ? "Conditional trial" : selected ? "Qualified · Selected" : "Qualified alternative"}
     </p>
-    <h5 className="mt-2 font-semibold">
+    <h4 className="mt-2 font-semibold">
       {plan.strategies.map(s => actions[s].name).join(" + ")}
-    </h5>
+    </h4>
     {targets.map(a => <p key={a.segment} className="mt-1 text-sm">
       {a.segment === "easy" ? "Route easy requests to " : a.segment === "primary" ? "Use for primary traffic · " :
         plan.strategies.includes("replacement") ? "Switch to " : "Keep "}

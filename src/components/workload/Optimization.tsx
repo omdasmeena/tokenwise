@@ -35,26 +35,28 @@ export function Assumptions({ row, number, invalidate }: {
   const [easy, setEasy] = useState(String(easyDefaults[row.task]));
   const valid = /^\d{1,3}$/.test(easy) && Number(easy) <= 100;
   const id = row.id;
+  const suffix = <span className="sr-only"> for workload {number}</span>;
   return <details onChange={invalidate} className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
     <summary className="cursor-pointer font-medium text-violet-800">
-      Workload {number} · Review optimization assumptions
+      <span id={id + "-assumption-row"}>Workload {number}</span> · Review optimization assumptions
     </summary>
     <div className="mt-3 grid gap-3">
       <p className="hint">Optional for this calculation. Reloading or changing workload settings clears these reviews.</p>
       {row.task === "Chat" && <label>
-        <input type="checkbox" name={id + "-chat"} /> This is general text chat without tools. I can match the benchmark settings and have counted billable reasoning tokens.
+        <input type="checkbox" aria-describedby={id + "-assumption-row"} name={id + "-chat"} /> This is general text chat without tools. I can match the benchmark settings and have counted billable reasoning tokens.
         <span className="hint block">Reviewed effort settings · {chatSettings}. Grades apply to the cited snapshot. Verify the deployed revision.</span>
       </label>}
       {Number(row.batchEligible) > 0 && <label>
-        <input type="checkbox" name={id + "-delay"} /> Eligible jobs can wait 24 hours and fit one request per file up to 10 MB. I’ve checked account limits.
+        <input type="checkbox" aria-describedby={id + "-assumption-row"} name={id + "-delay"} /> Eligible jobs can wait 24 hours and fit one request per file up to 10 MB. I’ve checked account limits.
       </label>}
-      <label>Assumed easy requests (%)
+      <label>Assumed easy requests (%){suffix}
         <input name={id + "-easy"} value={easy} inputMode="numeric" aria-invalid={!valid}
-          className="ml-2 w-20 rounded border border-slate-400 p-2"
+          aria-describedby={!valid ? id + "-easy-error" : undefined}
+          className="ml-2 w-20 rounded border border-slate-500 p-2"
           onChange={e => { setEasy(e.target.value); setReviewed(false); }} />
       </label>
-      {!valid && <p role="alert">Use a whole percentage from 0 to 100. Routing is off.</p>}
-      <label><input type="checkbox" name={id + "-route"} checked={reviewed} disabled={!valid}
+      {!valid && <p id={id + "-easy-error"} role="alert">Use a whole percentage from 0 to 100. Routing is off.</p>}
+      <label><input type="checkbox" aria-describedby={id + "-assumption-row"} name={id + "-route"} checked={reviewed} disabled={!valid}
         onChange={e => setReviewed(e.target.checked)} /> I reviewed the split and can separate these requests safely.</label>
       <p className="hint">The {row.task} default is {easyDefaults[row.task]}%. Zero disables routing. At 100% we compare whole models.
         The split is assumed. No requests are classified here.</p>

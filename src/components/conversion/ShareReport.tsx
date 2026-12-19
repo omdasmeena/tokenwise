@@ -105,7 +105,9 @@ export function ShareReport({ context }: { context: LeadContext }) {
           try { await navigator.clipboard.writeText(link); setNotice("Link copied."); }
           catch { setNotice("Select the link above to copy it manually."); }
         }}>Copy link</button>
-        <button type="button" disabled={busy} onClick={() => submit("revoke")}>Revoke public link</button>
+        <button type="button" disabled={busy} onClick={() => {
+          if (window.confirm("Permanently disable this public report link?")) void submit("revoke");
+        }}>Revoke public link</button>
       </div>
       {code ? <div className="space-y-3 rounded-xl bg-violet-50 p-4 text-sm">
         <h4 className="font-semibold">Save your private management code</h4>
@@ -125,14 +127,14 @@ export function ShareReport({ context }: { context: LeadContext }) {
         <p>To revoke later, open TokenWise and choose Revoke a shared report.</p>
       </div> : <p className="warning">This older report has no management code. Revoke here before leaving and within 24 hours of saving.</p>}
     </> : <>
-      <PublicReport view={saved.preview} />
+      <PublicReport view={saved.preview} preview />
       <p className="warning">Anyone with the link can view these details for 90 days. Forwarded copies and third-party previews may persist. Names and contacts stay private.
         Stay here until publication finishes, then save the private code to revoke later. It cannot be recovered.</p>
       <form aria-label="Share report" onSubmit={event => { event.preventDefault(); void submit("share", event.currentTarget); }}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm">
-          <label><input type="checkbox" name="shareConsent" required /> I agree to publish this exact preview.</label>
+          <label><input type="checkbox" name="shareConsent" required /> I agree to publish this exact preview (required).</label>
           <label><input type="checkbox" name="emailConsent" checked={email} onChange={e => setEmail(e.target.checked)} /> I also request a report email (delivery currently disabled).</label>
-          {email && <label className="field">Report email<input type="email" name="email" required maxLength={254} /></label>}
+          {email && <label className="field">Report email (required)<input type="email" name="email" required maxLength={254} /></label>}
           <button className={button} type="submit">Publish report</button>
         </fieldset>
       </form>

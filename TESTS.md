@@ -61,6 +61,118 @@ The full audit fell from four affected packages to zero. The production-only aud
 
 A fresh Windows x64 export with Node 22.16.0, no .env.local, no provider credentials and all four activation flags false passed lint, Next type generation, TypeScript 5.9.3, 351 tests in 28 files in one terminating run, and the Next.js 16.5.1 production build. The existing alias, Node environment and CI commands required no changes. The [hosted CI run](https://github.com/omdasmeena/tokenwise/actions/runs/50467873656) passed on 765975e before these changes. Hosted verification of the new lockfile is pending.
 
+## Task 34 accessibility and mobile performance
+
+### Scope and reproduction
+
+Local checks passed with 351 tests in 28 files, clean lint, type generation, TypeScript, build and both audits.
+Use WCAG 2.2 AA as a reference. This is local regression evidence, not certification.
+Use a clean checkout with all four activation flags false, no provider credentials and no production data.
+Run `npm ci`, `npm test`, `npm run lint`, `npx next typegen`, `npx tsc --noEmit`, `npm run build`,
+`npm audit`, `npm audit --omit=dev` and `git diff --check`. Serve with
+`npx next start -H 127.0.0.1 -p 38128`. In a second shell run
+
+```sh
+npx --yes lighthouse@12.8.2 http://127.0.0.1:38128/ --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless" --output=json --output-path=../mobile.json
+node tests/integration/revocation-browser.mjs <external-playwright-core-directory> <chrome-executable>
+```
+
+Replace the two placeholders with local paths. Keep reports outside Git. Repeat mobile audits three times
+per build with fresh storage. For a public page, substitute a loopback URL backed by a synthetic snapshot.
+The measurement harness supplied a digest-checked partial DeepSeek and Mistral report through a local read stub.
+A random slug alone tests the unavailable page. The temporary harness and generated fixture are external to the repo.
+
+### Browser checks
+
+Headless Chrome 159.0.8154.108 and Edge 159.0.4402.55 on Windows, both Blink, driven via Playwright.
+Both passed at 320, 360, 375, 390, 414, 768, 1024, 1280 and 1440 CSS px wide by 840 high.
+Also tested 844 x 390 landscape and 320 x 740, including long catalog choices and a 200% root font
+size stress check. No horizontal document overflow at sampled checkpoints or uncaught page errors were observed.
+These are viewport simulations. They do not establish physical touch behavior or every browser zoom setting.
+
+- Check skip link, help disclosure and Escape, Tab to primary link, Enter to estimator, AI and manual switch,
+  add and remove with Enter, row heading focus and keyboard calculation with focus on the results heading.
+  Check links in the validation summary against the corresponding field descriptions.
+- Calculate OpenAI GPT-6.3 Astra chat, then add DeepSeek V4 Pro with 9,007,199,254,740,991 requests
+  and a 100-character unbroken name plus Mistral Large 4. Check partial disclosure, switch to peak pricing,
+  then remove the priced rows and check unavailable totals. Review chart text, recommendations, lead controls,
+  the isolated public report and an invalid slug.
+- At 320 and 390 use isolated API fixtures, local in-memory PostgreSQL and a clipboard stub. Check persistence,
+  Meterline and price-alert consent, retry feedback, preview before publication, separate email consent,
+  copying, private-code isolation, public page and social image, fresh-session invalid, valid and repeated
+  revocation and unavailable responses. The standalone Chrome regression also dismisses confirmation and checks focus.
+  At 320 simulate missing and inferred AI values, edit and confirm import. Verify manual fallback after timeout,
+  invalid output, throttling, budget exhaustion and unavailable safeguards. No live delivery or inference.
+- Browser keyboard actions were scripted. No human screen-reader session, Firefox, WebKit or physical mobile
+  testing. Check reading order, spoken feedback, touch and native dialogs with assistive technology before release.
+
+### Accessibility findings
+
+Temporary axe-core 4.14.1 in Chrome at 320 px used wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa
+and best-practice tags. Run `axe.run(document, {runOnly: {type: "tag", values: tags}})` after each state settles
+in a local test browser with axe injected. Keep private input and HTML out of reports.
+
+- Before, seven rule occurrences across ten states. Results, preview and published controls each had one
+  serious aria-hidden-focus violation on the donut and one moderate heading-order violation in recommendations.
+  The public page had one moderate heading-order violation. Remove the decorative pie from tab order,
+  retain exact text lists and number the bars to match them. Use contextual headings in preview and public views.
+- After, zero reported violations in landing, manual validation, throttling, AI review, results, preview,
+  published controls, public report, revocation form and unavailable report. In the first repeat scan, color contrast remained incomplete
+  in results, preview and published controls. A follow-up contrast check flagged short SVG tick text for review. The tick color against white measured 7.58. Hidden states and rules outside those tags were not exhaustively checked.
+- Sample sRGB ratios against white are 15.82 for body text, 5.96 for hints, 5.30 for placeholders,
+  4.58 for focus and 5.02 or higher for white chart numbers. Field borders went from 1.47 to 4.16.
+  Compare against 4.5 for normal text and 3 for large text and necessary control boundaries.
+  Checkboxes are 24 px square. Main buttons, fields, summaries and range inputs aim for at least 44 px height.
+  Native labels and linked errors, workload-specific names, wrapping values and confirmation before revocation
+  supplement automated checks.
+
+### Local Lighthouse navigation
+
+Standard mobile Lighthouse 12.8.2 on the same Chrome installation, alternating routes.
+Scores are performance, accessibility, best practices and SEO. Timing values are milliseconds rounded
+to the nearest millisecond. CLS is unitless. JS is transferred script bytes, excluding later interactions.
+The initial estimator is on the landing route. Populated results were checked interactively, without a navigation score.
+Public reports deliberately remain noindex.
+
+| Page | Run | P | A | BP | SEO | FCP | LCP | TBT | CLS | Speed index | JS |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| home before | 1 | 85 | 100 | 100 | 100 | 824 | 2744 | 432 | 0 | 1353 | 211253 |
+| home before | 2 | 87 | 100 | 100 | 100 | 777 | 2503 | 234 | 0.149 | 777 | 211253 |
+| home before | 3 | 85 | 100 | 100 | 100 | 773 | 2548 | 297 | 0.149 | 773 | 211253 |
+| home before | median | 85 | 100 | 100 | 100 | 777 | 2548 | 297 | 0.149 | 777 | 211253 |
+| report before | 1 | 96 | 98 | 100 | 60 | 779 | 2356 | 162 | 0 | 779 | 143850 |
+| report before | 2 | 96 | 98 | 100 | 60 | 773 | 2321 | 161 | 0 | 773 | 143850 |
+| report before | 3 | 96 | 98 | 100 | 60 | 775 | 2309 | 157 | 0 | 775 | 143850 |
+| report before | median | 96 | 98 | 100 | 60 | 775 | 2321 | 161 | 0 | 775 | 143850 |
+| home interim | 1 | 88 | 100 | 100 | 100 | 782 | 2598 | 189 | 0.148 | 957 | 205755 |
+| home interim | 2 | 82 | 100 | 100 | 100 | 782 | 2563 | 368 | 0.148 | 782 | 205755 |
+| home interim | 3 | 84 | 100 | 100 | 100 | 776 | 2530 | 324 | 0.148 | 776 | 205755 |
+| home interim | median | 84 | 100 | 100 | 100 | 782 | 2563 | 324 | 0.148 | 782 | 205755 |
+| report interim | 1 | 98 | 100 | 100 | 60 | 772 | 2260 | 88 | 0 | 772 | 143850 |
+| report interim | 2 | 96 | 100 | 100 | 60 | 784 | 2237 | 188 | 0 | 784 | 143850 |
+| report interim | 3 | 95 | 100 | 100 | 60 | 780 | 2316 | 215 | 0 | 780 | 143850 |
+| report interim | median | 96 | 100 | 100 | 60 | 780 | 2260 | 188 | 0 | 780 | 143850 |
+| home final | 1 | 94 | 100 | 100 | 100 | 793 | 2636 | 172 | 0 | 905 | 205756 |
+| home final | 2 | 96 | 100 | 100 | 100 | 774 | 2450 | 156 | 0 | 774 | 205756 |
+| home final | 3 | 94 | 100 | 100 | 100 | 786 | 2453 | 201 | 0 | 786 | 205756 |
+| home final | median | 94 | 100 | 100 | 100 | 786 | 2453 | 172 | 0 | 786 | 205756 |
+| report final | 1 | 98 | 100 | 100 | 60 | 780 | 2184 | 118 | 0 | 780 | 143850 |
+| report final | 2 | 96 | 100 | 100 | 60 | 773 | 2240 | 161 | 0 | 773 | 143850 |
+| report final | 3 | 98 | 100 | 100 | 60 | 776 | 2181 | 100 | 0 | 776 | 143850 |
+| report final | median | 98 | 100 | 100 | 60 | 776 | 2184 | 118 | 0 | 776 | 143850 |
+
+The interim landing median of 84 missed the 85 target. With JavaScript delayed, the draft status
+wrapped Reset onto a new line after hydration at 390, 412 and 414 px, moving the card 26 px.
+Giving the status a stable flex basis kept CLS at zero in all final runs. Initial landing script transfer
+fell by 5,497 bytes. The final median scores exceeded 85 performance and 90 accessibility and best practices
+on both pages. This small sample does not predict field performance.
+
+The calculator keeps the deterministic engine and form available up front. Dashboard and baseline detail code
+load on calculation, Recharts remains split with reserved space, validation reuses unchanged rows, and the unused
+mono font preload was removed. This moves some network work to first calculation. The hero uses vector artwork.
+Local performance varies with scheduling and fonts. Check real-device interaction latency, layout shifts and
+deployed Lighthouse in Task 37. Task 29 remains pending.
+
 ## Task 32 release audit
 
 On 2026-12-19, **351 tests in 28 Vitest files passed** on Windows x64 with Node 22.16.0, npm 10.9.2 and Vitest 4.0.15. No skips or todos. The starting suite had 349 cases. SQL, Lua and browser runs are separate from this count. Earlier task totals below are historical.

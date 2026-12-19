@@ -14,7 +14,7 @@ export default function Plot({ marks, kind }: {
   const data = marks.map((m, index) => {
     const a = Number(m.start ?? 0) / max;
     const b = Number(m.end) / max;
-    return { ...m, index: kind === "comparison" ? ["Current", "Qualified", "Final"][index] : String(index + 1), span: [Math.min(a, b), Math.max(a, b)], value: b };
+    return { ...m, index: String(index + 1), span: [Math.min(a, b), Math.max(a, b)], value: b };
   });
   if (!Number.isFinite(max) || data.some(m => (m.start ?? "0") !== m.end && m.span[1] - m.span[0] < 0.003))
     return <p className="hint my-5">See exact amounts below. Some differences are too small to plot to scale.</p>;
@@ -30,7 +30,7 @@ export default function Plot({ marks, kind }: {
   return <div aria-hidden="true" className="min-w-0" style={{ height: 204 }}>
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       {kind === "mix" ? <PieChart accessibilityLayer={false}>
-        <Pie data={data} dataKey="value" nameKey="label" innerRadius="59%" outerRadius="98%"
+        <Pie rootTabIndex={-1} stroke="#fff" strokeWidth={2} data={data} dataKey="value" nameKey="label" innerRadius="59%" outerRadius="98%"
           startAngle={90} endAngle={-270} isAnimationActive={false} />
         {tip}
       </PieChart> : <BarChart data={data} accessibilityLayer={false} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>

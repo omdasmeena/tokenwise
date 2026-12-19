@@ -31,7 +31,7 @@ function Percentage({ row, title, field, label, hint, edit, error, touch, source
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id}>{label}{source?.(field)}</label>
+        <label htmlFor={id}>{label}<span className="sr-only"> percentage for {title}</span>{source?.(field)}</label>
         <div className="percent">
           <input id={id} type="text" inputMode="decimal" required
             aria-describedby={description} aria-invalid={!!error} value={value}
@@ -94,6 +94,8 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
   const selected = choices.find(o => o.id === row.model);
   const title = "Workload " + String(number).padStart(2, "0");
 
+  const suffix = <span className="sr-only"> for {title}</span>;
+
   function changeSelection(field: "provider" | "model" | "task" | "quality", value: string) {
     switch (field) {
       case "provider": {
@@ -122,7 +124,7 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
     items: readonly (string | ModelOption)[]) {
     return (
       <label className="field">
-        <span>{label}{source?.(field)}</span>
+        <span>{label}{suffix}{source?.(field)}</span>
         <span className="picker">
           <select {...control(field)} value={row[field]} required disabled={!items.length}
             onChange={event => changeSelection(field, event.target.value)}>
@@ -152,9 +154,10 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
           <Icon name="trash" size={16} /> Remove
         </button>}
       </div>
+      <p className="hint mt-2">All fields are required except the name and provider opt-in.</p>
       <div className="fields md:grid-cols-3">
         <label className="field">
-          <span>Workload name <span className="muted">(optional)</span>{source?.("name")}</span>
+          <span>Workload name <span className="muted">(optional)</span>{suffix}{source?.("name")}</span>
           <input {...control("name")} type="text" maxLength={100} placeholder="e.g. Support chatbot"
             value={row.name} onChange={event => edit("name", event.target.value)} />
           {errorFor("name")}
@@ -165,10 +168,11 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
       {options.some(o => o.alternative) && <label className="opt-in">
         <input {...control("allowAlternative")} type="checkbox" checked={row.allowAlternative}
           onChange={event => edit("allowAlternative", event.target.checked)} />
-        Include Together AI as an alternative provider
+        Include Together AI as an alternative provider{suffix}
       </label>}
       {errorFor("allowAlternative")}
       <div role="status">
+        {selected && <p className="hint mt-2">Selected model: {selected.provider} / {selected.name}</p>}
         {!providers.length && <p className="warning">No production providers are available.</p>}
         {!!selected?.warnings.length && (
           <ul className="warning list-inside list-disc space-y-1">
@@ -179,7 +183,7 @@ export function WorkloadRow({ row, number, options, edit, remove, errors, review
       <div className="fields md:grid-cols-3">
         {volumes.map(([key, label, example]) => (
           <label className="field" key={key}>
-            <span>{label} {key !== "monthlyRequests" && <span className="muted">/ request</span>}{source?.(key)}</span>
+            <span>{label} {key !== "monthlyRequests" && <span className="muted">/ request</span>}{suffix}{source?.(key)}</span>
             <input {...control(key)} type="text" inputMode="numeric" required placeholder={"e.g. " + example}
               value={row[key]} onChange={event => edit(key, event.target.value)} />
             {errorFor(key)}

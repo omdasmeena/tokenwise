@@ -1,14 +1,14 @@
 import { ShareReport } from "@/components/conversion/ShareReport";
 import { LeadForm, type LeadContext } from "@/components/conversion/LeadForm";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { Estimate } from "@/domain/cost/estimate";
 import { savings } from "@/domain/cost/money";
 import { dashboard, rate, scenarios, usd, variable, type Dashboard, type Period } from "@/lib/dashboard";
 import { Recommendations } from "./Recommendations";
 import type { Mark } from "./Plot";
 
-const Plot = dynamic(() => import("./Plot"), { ssr: false });
+const Plot = dynamic(() => import("./Plot"), { ssr: false, loading: () => <div className="h-[204px]" /> });
 const colors = ["#475569", "#6346cb", "#087767", "#b45309"];
 const periodLabel = { offPeak: "All off-peak", peak: "All peak" };
 
@@ -83,6 +83,7 @@ function Overview({ data, partial }: { data: Dashboard; partial: boolean }) {
 }
 
 export function ResultsDashboard({ result, context }: { result: Estimate; context: LeadContext }) {
+  useLayoutEffect(() => { document.getElementById("dashboard")?.focus(); }, []);
   const [period, setPeriod] = useState<Period>("offPeak");
   const ranged = variable(result);
   const selected = ranged ? period : "offPeak";
@@ -96,7 +97,7 @@ export function ResultsDashboard({ result, context }: { result: Estimate; contex
         </h2>
         <p className="hint mt-1">USD · {result.report.evaluationDate} · Savings are estimates. Conditional trials are excluded.</p>
       </div>
-      {ranged && data && <div role="group" aria-label="Pricing scenario" className="flex rounded-lg border border-slate-200 bg-white p-1">
+      {ranged && data && <div role="group" aria-label="Pricing scenario" className="flex flex-wrap rounded-lg border border-slate-200 bg-white p-1">
         {scenarios.map(p => <button type="button" key={p} aria-pressed={selected === p} onClick={() => setPeriod(p)}
           className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold aria-pressed:bg-violet-700 aria-pressed:text-white">
           {periodLabel[p]}

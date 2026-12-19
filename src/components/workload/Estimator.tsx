@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { maxWorkloads, type ModelOption, type WorkloadDraft } from "@/contracts/workload";
 import { validateWorkloads } from "@/contracts/workloadSchema";
 import { useWorkloadDraft } from "@/hooks/useWorkloadDraft";
@@ -11,9 +12,13 @@ import { Icon } from "@/components/ui/Icon";
 
 import { estimate as optimize, type Estimate } from "@/domain/cost/estimate";
 import { Assumptions, OptimizationResults, readReviews } from "./Optimization";
-import { ResultsDashboard } from "@/components/results/Dashboard";
 import { currentResult } from "@/lib/dashboard";
-import { BaselineResults } from "./BaselineResults";
+
+const ResultsDashboard = dynamic(
+  () => import("@/components/results/Dashboard").then(module => module.ResultsDashboard),
+  { loading: () => <p role="status">Loading cost dashboard...</p> },
+);
+const BaselineResults = dynamic(() => import("./BaselineResults").then(module => module.BaselineResults));
 
 const fieldNames: Record<keyof WorkloadDraft, string> = {
   id: "ID", name: "Name", provider: "Provider", model: "Model",
@@ -35,8 +40,8 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   if (estimate && !visible) setEstimate(null);
 
   useLayoutEffect(() => {
-    if (estimate && estimate.rows === rows)
-      document.getElementById("report" in estimate ? "dashboard" : "calculation-error")?.focus();
+    if (estimate && estimate.rows === rows && "error" in estimate)
+      document.getElementById("calculation-error")?.focus();
   }, [estimate, rows]);
 
   const [revision, setRevision] = useState(0);
@@ -61,7 +66,7 @@ export function Estimator({ options }: { options: ModelOption[] }) {
   const previous = useRef(rows);
   const initialized = useRef(false);
   const ready = status !== "loading";
-  const { result, errors, collection } = validateWorkloads(rows);
+  const { result, errors, collection } = useMemo(() => validateWorkloads(rows), [rows]);
   const issues = errors.flatMap((fields, index) => Object.entries(fields).map(([key, message]) => {
     const row = rows[index];
     const field = key as keyof WorkloadDraft;
@@ -149,8 +154,8 @@ export function Estimator({ options }: { options: ModelOption[] }) {
             }}>Replace saved draft</button>
           </> : <button type="button" onClick={retry}>Retry saving</button>}
         </div>}
-        {review && <div className="review" tabIndex={-1} ref={summary}>
-          <p>{result.success ? "Input checks passed. Model restrictions may still prevent a quote."
+        {review && <div className="review" role="group" aria-labelledby="input-summary" tabIndex={-1} ref={summary}>
+          <p id="input-summary">{result.success ? "Input checks passed. Model restrictions may still prevent a quote."
             : "Check your workloads (" + (issues.length + collection.length) + ")"}</p>
           {collection.map((message, index) => <p key={index}>{message}</p>)}
           {issues.map(issue => <a key={issue.key} href={"#" + issue.id}>{issue.label}</a>)}

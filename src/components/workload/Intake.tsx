@@ -119,14 +119,14 @@ export function Intake({ ai, enabled, toggle, options, count, onImport }: Props)
       void extract();
     }}>
       <div>
-        <label htmlFor="description">Describe your workloads</label>
+        <label htmlFor="description">Describe your workloads (required)</label>
         <p id="privacy" className="hint mt-1">Include models, monthly requests and average tokens per request.
           Leave out confidential information and credentials. Descriptions may be sent to Gemini.</p>
       </div>
       <textarea id="description" required rows={5} maxLength={limit} value={text}
         aria-invalid={problem?.action === "edit"}
         aria-describedby={problem?.action === "edit" ? "privacy length intake-feedback" : "privacy length"} autoComplete="off"
-        className="w-full min-w-0 resize-y rounded-lg border border-slate-300 p-3 text-base"
+        className="w-full min-w-0 resize-y rounded-lg border border-slate-500 p-3 text-base"
         placeholder="Our support chatbot uses GPT-6.3 Astra for 100k requests a month, averaging 1,000 input and 250 output tokens."
         onChange={event => {
           if (active.current) cancel();

@@ -1,3 +1,4 @@
+import { Guide } from "@/components/ui/Guide";
 import type { Metadata } from "next";
 import { Estimator } from "@/components/workload/Estimator";
 import { Icon } from "@/components/ui/Icon";
@@ -80,25 +81,16 @@ function Wave() {
 export default function Home() {
   return (
     <>
+      <a href="#main-content" className="skip">Skip to main content</a>
       <header className="border-b border-slate-200 bg-white">
-        <div className="shell flex h-17 items-center justify-between">
+        <div className="shell flex min-h-17 flex-wrap gap-2 items-center justify-between">
           <div className="flex items-center gap-2.5 text-[21px] font-bold tracking-tight">
             <span className="brand"><Icon name="layers" size={24} /></span>TokenWise
           </div>
-          <details className="relative">
-            <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600">
-              <Icon name="help" /> How it works
-            </summary>
-            <div className="guide">
-              Enter monthly requests and average input and output tokens for each workload.
-              Choose a quality requirement, then calculate your baseline. Review pricing sources
-              and assumptions before trying a change. Catalog rates can change and savings are estimates.
-              Drafts save locally in this browser when storage is available.
-            </div>
-          </details>
+          <Guide />
         </div>
       </header>
-      <main className="shell pb-12">
+      <main id="main-content" tabIndex={-1} className="shell pb-12">
         <div className="hero">
           <Wave />
           <div className="relative max-w-lg min-[960px]:max-w-[54%]">

@@ -6,6 +6,8 @@ import Home, { metadata } from "@/app/page";
 const html = renderToStaticMarkup(createElement(Home));
 
 test("landing link targets a focusable estimator with visible manual input", () => {
+  expect(html).toContain('href="#main-content"');
+  expect(html).toMatch(/<main id="main-content" tabindex="-1"/);
   expect(html.match(/<h1\b/g)).toHaveLength(1);
   expect(html).toMatch(/<a href="#estimator"[^>]*>Estimate my costs<\/a>/);
   expect(html.match(/id="estimator"/g)).toHaveLength(1);

@@ -5,7 +5,9 @@ import { usd } from "@/lib/dashboard";
 const money = (value: string) => value.startsWith("-") ? "-" + usd(decimal(value.slice(1))) : usd(decimal(value));
 const adjustments = ["replacement", "routing", "caching", "batch", "commitment"] as const;
 
-export function PublicReport({ view }: { view: PublicSnapshotV1 }) {
+export function PublicReport({ view, preview = false }: { view: PublicSnapshotV1; preview?: boolean }) {
+  const Heading = preview ? "h4" : "h2";
+  const Subheading = preview ? "h5" : "h3";
   const { workloads, totals } = view;
   const varied = [totals.baseline, totals.optimized, totals.withCommitment, ...Object.values(totals.deltas),
     ...workloads.flatMap(w => w.savings ? [w.savings.monthly] : [])].some(a => a.peak !== a.offPeak);
@@ -16,7 +18,7 @@ export function PublicReport({ view }: { view: PublicSnapshotV1 }) {
       Unpriced usage is excluded.</p>}
     <div className={varied ? "grid gap-4 md:grid-cols-2" : ""}>
       {periods.map(p => <section key={p} className="min-w-0 rounded-xl bg-slate-50 p-4">
-        <h3 className="font-semibold">{varied ? p === "peak" ? "All peak" : "All off-peak" : "Monthly estimate"}</h3>
+        <Heading className="font-semibold">{varied ? p === "peak" ? "All peak" : "All off-peak" : "Monthly estimate"}</Heading>
         <dl className="mt-3 space-y-2 text-sm">
           {[
             ["Current monthly spend", totals.baseline[p]], ["Qualified optimized spend", totals.optimized[p]],
@@ -26,7 +28,7 @@ export function PublicReport({ view }: { view: PublicSnapshotV1 }) {
             <dt>{label}</dt><dd className="font-semibold text-violet-900">{money(value)}</dd>
           </div>)}
         </dl>
-        <h4 className="mt-4 font-medium">Marginal monthly savings</h4>
+        <Subheading className="mt-4 font-medium">Marginal monthly savings</Subheading>
         <dl className="text-sm">{adjustments.map(key => <div className="flex flex-wrap justify-between gap-x-3" key={key}>
           <dt className="capitalize">{key}{key === "commitment" && " (hypothetical)"}</dt>
           <dd>{money(totals.deltas[key][p])}</dd>
@@ -39,7 +41,7 @@ export function PublicReport({ view }: { view: PublicSnapshotV1 }) {
     {workloads.map((row, i) => {
       const saved = row.savings;
       return <section key={i} className="border-t border-slate-200 pt-3 text-sm">
-      <h3 className="font-semibold">Workload {i + 1}</h3>
+      <Heading className="font-semibold">Workload {i + 1}</Heading>
       <p>Current · {row.current.provider} / {row.current.model}</p>
       {row.proposed.map(a => <p key={a.model}>Qualified · {a.provider} / {a.model}</p>)}
       {row.easyPercent !== null && <p>Assumed easy requests · {row.easyPercent}%</p>}
