@@ -1,43 +1,73 @@
 # TokenWise — LLM Cost Optimizer
 
-Spend less on AI. Build more.
+TokenWise helps engineers and founders check the monthly cost of LLM workloads before switching models or buying capacity. Enter usage without a login to compare provider plans and see how routing, caching, batching or a hypothetical Meterline commitment could affect the bill.
 
-[![TokenWise CI](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml)
+[Live calculator](https://tokenwise-6k71.vercel.app/) · [GitHub repository](https://github.com/omdasmeena/tokenwise) · [Demo video (MP4)](docs/demo/tokenwise.mp4) · [Checklist](SUBMISSION_CHECKLIST.md) · [CI](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml)
 
-## Overview
+## What works today
 
-TokenWise is a free web application that helps developers,
-founders, and engineering teams analyze and reduce their
-LLM API expenses through intelligent, data-driven recommendations.
+The public calculator opens without signing in. The four screenshots and silent MP4 below show a local production build with synthetic inputs. They predate the latest catalog review.
 
-## Planned Features
+| Feature | Production status |
+| --- | --- |
+| Workload editor | Live. Add multiple workloads, validate token counts and resume drafts when browser storage is available. |
+| Plain-English intake | Disabled. Structured extraction and editable review have offline tests. Use manual entry. No Gemini billing profile has been approved. |
+| Optimization | Live for supported workloads. Compare model changes, routing, caching and batching. Apply the hypothetical Meterline commitment to the remaining cost once. |
+| Dashboard | Live. Inspect charts, savings by strategy, up to three recommendations and spend-dependent offers. |
+| Lead capture and email | Disabled. Consent checks, Supabase persistence and transactional delivery have implementation and test coverage. The public app cannot register interest or send mail. |
+| Sharing | Publishing is disabled. Report pages, dynamic social images and revocation have local test coverage. Hosted publication and revocation still need an end-to-end rehearsal. |
 
-- Multi-provider workload configuration
-- Plain-English AI-powered workload intake
-- Deterministic cost optimization engine
-- Task-specific model recommendations
-- Prompt caching and batch pricing optimization
-- Interactive savings dashboard
-- Lead capture and transactional emails
-- Shareable public reports
+**Coverage limits.** The [pricing catalog](PRICING_SOURCES.md) lists 22 models across seven hosts. DeepSeek has two distinct direct models, Groq includes one preview, and missing output limits block Mistral and Together estimates. Only general Chat has [qualified benchmark matches](MODEL_TIERS.md). Other categories can show conditional candidates for evaluation. Their savings are excluded from qualified totals.
 
-## Technology Stack
+**Verification.** [Production mobile Lighthouse](docs/lighthouse/2026-12-20-mobile.json) scored **97 Performance, 100 Accessibility, 100 Best Practices and 92 SEO** on December 20. The Task 38 [local test run](TESTS.md) passed **356/356** across 29 files. These measurements cover separate builds.
 
-- Frontend: Next.js, React, TypeScript
-- Styling: Tailwind CSS, shadcn/ui
-- Backend: Next.js API Routes
-- Database: Supabase PostgreSQL
-- AI Integration: Gemini API
-- Validation: Zod
-- Charts: Recharts
-- Email: Resend
-- Testing: Vitest
-- CI/CD: GitHub Actions
-- Deployment: Vercel
+## Architecture and stack
 
-## Project Status
+Next.js 16 App Router and React 19 render the editor and dashboard. The browser runs the deterministic TypeScript cost engine and renders Recharts charts with Tailwind CSS styling. Zod validates data at boundaries. Server routes recompute estimates before persistence and use restricted Supabase PostgreSQL functions. Protected writes depend on Upstash Redis admission controls. Gemini and Resend are optional server integrations. See the [architecture and data flow](ARCHITECTURE.md).
 
-Under active development.
+## Reproduce the demo
+
+Choose OpenAI GPT-6.3 Astra in the repository catalog, 100,000 monthly requests, 1,500 input and 500 output tokens per request, Chat, Good enough is fine, and zero prefix and batch shares. For this example, confirm the general text chat assumption under **Review optimization assumptions**. Calculate, then inspect the first recommendation's evidence.
+
+The [catalog](PRICING_SOURCES.md) applies $8 per million to 150 million input tokens and $40 per million to 50 million output tokens. The $3,200 monthly baseline falls to $1,200 in the qualified scenario. A separate hypothetical 20% discount saves $240 more. That leaves $960 and gives ($3,200 − $960) × 12 = $26,880 annualized savings. Without benchmark confirmation the example kept the qualified baseline at $3,200. Verify current prices and workload quality before switching.
+
+| Start | Workload |
+| --- | --- |
+| ![Landing page](docs/demo/start.png) | ![Synthetic support chat inputs](docs/demo/workload.png) |
+| **Monthly and annual comparison** | **Three options and trade-offs** |
+| ![Provider and commitment savings](docs/demo/dashboard.png) | ![Ranked options for reviewed chat](docs/demo/options.png) |
+
+## Quick start
+
+Use Git, Node.js 22.16 and npm. For a fresh checkout run
+
+~~~sh
+git clone https://github.com/omdasmeena/tokenwise.git
+cd tokenwise
+npm ci
+npm run dev
+~~~
+
+Open http://localhost:3000. Manual estimation needs no credentials. For production run `npm run build` then `npm start`. The build fetches Google fonts. To deploy the manual app, import the repository into Vercel as Next.js with the repository root, Node 22 and default build command. Set APP_BASE_URL to the exact HTTPS origin and check the canonical metadata for a different domain. Leave the four activation flags false. Verify signed-out access.
+
+See [.env.example](.env.example). Skip environment setup for manual use. For optional services, copy the example to an ignored `.env.local` only if that file does not already exist. Restart the development server after edits. Keep secrets server-side. Leave PUBLIC_MUTATIONS_ENABLED, TRUST_VERCEL_PROXY, AI_INTAKE_ENABLED and REPORT_EMAIL_ENABLED false.
+
+| Optional capability | Configuration |
+| --- | --- |
+| Storage | SUPABASE_URL, SUPABASE_SECRET_KEY and six ordered [migrations](supabase/migrations) |
+| Protected writes | APP_BASE_URL, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RATE_LIMIT_SECRET, TRUST_VERCEL_PROXY and PUBLIC_MUTATIONS_ENABLED |
+| Extraction | AI_INTAKE_ENABLED, GEMINI_API_KEY, GEMINI_INTAKE_MODEL and approved billing evidence |
+| Delivery | REPORT_EMAIL_ENABLED, RESEND_API_KEY and verified RESEND_FROM |
+| Optional rate limits | REVOKE_PER_MINUTE, REPORT_EMAIL_IP_PER_HOUR, REPORT_EMAIL_RECIPIENT_PER_HOUR |
+| Disposable development tests only | LEAD_TEST_TOKEN and REPORT_TEST_TOKEN for separate private clients. Never set these in production. |
+
+## Decisions
+
+1. **Calculate locally.** Users can compare costs without uploading workloads. Recomputing before storage adds work but prevents trusting client totals.
+2. **Use AI only for drafts.** Review takes longer than automatic import and lets users correct uncertain units before pricing.
+3. **Count each saving once.** Compare complete plans as model switching, routing, caching and batching become available. Apply the hypothetical commitment once to the remaining qualified cost. Order affects each strategy’s share of savings. The [retrospective](RETRO.md) explains the $400 overstatement this avoids in the demo.
+4. **Allow shorter shortlists.** Weak evidence can leave fewer than three qualified choices. Conditional ideas stay outside the savings total.
+5. **Use revocable links without accounts.** Separate public projections simplify sharing. Users must retain a private code and cannot recall downloaded copies.
 
 ## Estimating without AI
 
@@ -51,7 +81,7 @@ Transient failures allow a user-initiated retry after any applicable server dela
 
 Calculate to compare current and qualified monthly costs and a separate hypothetical 20% Meterline commitment. Annual figures extrapolate twelve identical months. The waterfall shows marginal changes as strategies become available. Expand plan details for selected allocations, evidence and conditional trials. The expenditure chart uses selected plan charges before commitment.
 
-When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Forms are connected to a test-only endpoint.
+When timing affects prices, switch between matched all-off-peak and all-peak scenarios. Incomplete coverage shows only priced subtotals. For complete results, estimated monthly savings including commitment determine messaging above $1,000 or below $50. No qualified improvement before commitment favors price alerts. Conflicting threshold bands suppress the promotion. Hosted submissions are closed.
 
 ### Per-workload recommendations
 
@@ -140,7 +170,7 @@ The $5 daily cap is **not enforced by tables alone**. The server requires a veri
 
 Only complete results can show a form. Both matched pricing scenarios must agree on the savings band. Estimated monthly savings including hypothetical commitment above $1,000 qualify for a fictional Meterline inquiry. Below $50 or with no qualified improvement, offer price alerts. Efficiency takes precedence. Calculation never submits contact information.
 
-**Public writes are disabled.** Production defaults to 503. For a controlled API test only, use an isolated development instance configured for a disposable Supabase project with both migrations. Supply a fresh random 32-byte lowercase hex LEAD_TEST_TOKEN in the server process and the matching Authorization bearer header in a private test client. Remove it afterward. Never put it in client code, browser storage, logs or a NEXT_PUBLIC variable. The dashboard sends no operator credential. Test its success path with mocked responses. Keep AI_INTAKE_ENABLED=false. See the Task 27 checklist before public signup.
+**Public writes are disabled.** Production defaults to 503. For a controlled API test only, use an isolated development instance configured for a disposable Supabase project with all six migrations. Supply a fresh random 32-byte lowercase hex LEAD_TEST_TOKEN in the server process and the matching Authorization bearer header in a private test client. Remove it afterward. Never put it in client code, browser storage, logs or a NEXT_PUBLIC variable. The dashboard sends no operator credential. Test its success path with mocked responses. Keep AI_INTAKE_ENABLED=false. See the Task 27 checklist before public signup.
 
 ### POST /api/leads
 
@@ -165,7 +195,7 @@ After separate approval, run [the lead migration](supabase/migrations/2026121709
 
 One transaction claims the request key, writes a private 24-hour estimate and records contact, purpose and versioned consent with server time. A random owner secret is hashed and discarded. The request UUID scopes one anonymous submission, with a domain-separated session digest and a separate normalized payload digest. Keep keys for 24 hours and purge expired keys and estimates operationally. Unpurged keys still deduplicate. Active alerts use the normalized email index. A duplicate keeps the original record untouched and discards the unused estimate. Separate inquiry keys allow repeat inquiries.
 
-Contacts stay out of workload storage and public projections. There is no delivery or publication. Task 24 adds gated report email infrastructure. The report workflow requires independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
+Contacts stay out of workload storage and public projections. Submitting a lead alone neither sends email nor publishes a report. The report workflow requires independent owner proof and preview-bound consent for report publication. A lead key grants no read or publishing rights. Define retention, withdrawal and recipient verification before launch.
 
 ## Transactional report email
 
@@ -343,7 +373,7 @@ The optional caps REVOKE_PER_MINUTE, REPORT_EMAIL_IP_PER_HOUR and REPORT_EMAIL_R
 
 Each fixed window starts at the first admitted attempt. One Lua command checks all applicable counters before incrementing them. The longest exhausted TTL rounded up supplies Retry-After on 429. A missing trusted identity, invalid configuration, malformed reply or Redis outage fails closed with 503. Redis has a 1.8-second deadline, no redirects, no local fallback and no automatic retry. Valid retries consume quota and keep existing database idempotency. Retry with the same publication key after the indicated delay. Only a newly committed report with separate consent attempts delivery admission. Mail denial leaves the URL usable, reports email unavailable and never claims the lead. Pending records require review and must never be drained automatically.
 
-Report HTML and PNG remain anonymous and uncached. Configure separate edge firewall limits before launch, initially 60 HTML and 20 PNG requests/minute/IP with monitored verified-crawler allowances. These proposed edge rules are external and have not been deployed. Malformed slugs skip the database and unavailable snapshots skip image rendering. Valid random slugs still cost a database lookup. Do not cache financial responses to mitigate abuse.
+Report HTML and PNG remain anonymous and uncached. The operator reports one combined /r/ rule at 20 requests per IP per minute. Malformed slugs skip the database and unavailable snapshots skip image rendering. Valid random slugs still cost a database lookup. Do not cache financial responses to mitigate abuse.
 
 ### AI authorization budget
 
@@ -378,7 +408,7 @@ npm test
 npm run build
 ```
 
-Next generates route declarations before TypeScript runs. Vitest runs once. The build downloads Geist and Geist Mono from Google Fonts. See [test scope and troubleshooting](TESTS.md#continuous-integration) for the release checks outside CI. The badge reflects GitHub's published status once the workflow runs. CI does not deploy.
+Next generates route declarations before TypeScript runs. Vitest runs once. The build downloads Geist and Geist Mono from Google Fonts. See [test scope and troubleshooting](TESTS.md#continuous-integration) for the release checks outside CI. CI does not deploy.
 
 ## Testing
 
