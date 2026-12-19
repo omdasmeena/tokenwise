@@ -61,6 +61,61 @@ The full audit fell from four affected packages to zero. The production-only aud
 
 A fresh Windows x64 export with Node 22.16.0, no .env.local, no provider credentials and all four activation flags false passed lint, Next type generation, TypeScript 5.9.3, 351 tests in 28 files in one terminating run, and the Next.js 16.5.1 production build. The existing alias, Node environment and CI commands required no changes. The [hosted CI run](https://github.com/omdasmeena/tokenwise/actions/runs/50467873656) passed on 765975e before these changes. Hosted verification of the new lockfile is pending.
 
+## Task 35.2 production security checks
+
+Baseline 85a5ca6. The changes below were verified on a local production build. A separate public GET
+of the hosted homepage returned 200 with HSTS, without the five new policy headers or canonical link.
+No deployment or hosted activation was performed.
+
+### Reproduction
+
+Use a clean checkout without production credentials or operator tokens. Keep PUBLIC_MUTATIONS_ENABLED,
+TRUST_VERCEL_PROXY, REPORT_EMAIL_ENABLED and AI_INTAKE_ENABLED false. Run:
+
+```sh
+npm test
+npm run lint
+npx next typegen
+npx tsc --noEmit
+npm audit
+git diff --check
+npm run build
+npx next start -H 127.0.0.1 -p 38134
+```
+
+In another shell run `node tests/integration/security-headers.mjs`. It targets loopback only.
+Use no database credentials or an isolated read stub. The test sends synthetic disabled requests
+and checks a fresh unavailable slug. Verify both incorrect-origin 403 and disabled 503 responses.
+The API smoke test omits Origin for disabled cases. A browser on 127.0.0.1 may receive 403 when
+Next internally uses localhost. Using localhost for the browser produced the intended 503.
+
+### Results
+
+- 354 tests across 29 files passed, including the original 351. Lint, route types, TypeScript,
+  production build, audit (zero findings) and whitespace checks passed. The build and local server
+  used empty mail and development token settings. No dependency updates.
+- Production responses have nosniff, DENY, a device Permissions Policy and an enforced CSP.
+  The homepage has strict-origin-when-cross-origin and the fixed HTTPS canonical. API responses
+  and both report routes have no-referrer. The disabled API and unavailable report responses retain
+  no-store. HTML carried noindex and the unavailable PNG route supplied X-Robots-Tag.
+- Headless Chrome 159.0.8154.108 and Edge 159.0.4402.55 at 390 and 1280 px, both Blink, exercised
+  landing hydration, keyboard navigation, disabled intake feedback, multiple workloads, dynamic
+  charts, pricing changes, unavailable estimates and public reports. Local fonts loaded. A temporary
+  Playwright listener attached before navigation caught a Zod eval capability probe on the first
+  build. Enabling client jitless mode eliminated it. The final matrix recorded zero CSP events,
+  page errors or unexpected console errors. Disabled API and missing resource HTTP errors are expected.
+- A separate temporary fixture harness exercised local PostgreSQL migrations, mocked adapters,
+  intercepted publication and revocation, social images and independent browser sessions at
+  320 and 390 px in both browsers. A synthetic public report and PNG returned 200 with no-store,
+  then 404 with no-store after revocation. No hosted writes, mail or inference. Follow the
+  [isolated rehearsal](README.md#isolated-verification-and-release-gates) for the release check.
+- [Verification SQL](supabase/verify-production.sql) ran on fresh PGlite with six migrations.
+  Seven app tables, one service_role column grant, ten server RPCs and a trigger helper were found.
+  No open reservations on the empty fixture. Hosted grants, usage and balances remain unverified.
+- No production alias, CDN, ingress, firewall or provider settings were changed. Repeat checks
+  through the authorized edge after deployment. The inline script and style allowances remain a
+  CSP limitation. Additional scripts, analytics or injected deployment tools require retesting.
+
 ## Task 34 accessibility and mobile performance
 
 ### Scope and reproduction

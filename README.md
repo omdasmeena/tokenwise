@@ -223,6 +223,104 @@ The page and its generic Open Graph and X metadata share one request-scoped look
 
 The public link grants read access to anyone who has it. Every image request checks the slug, expiry, revocation, snapshot and digest again. Unavailable images return a generic 404. HTML and PNG responses use no-store. Keep any reverse proxy or CDN from overriding it. Revoking a report blocks new reads at TokenWise. Social platforms may retain their own cached previews, and recipients may have downloaded copies.
 
+## Production hardening and rollback (Task 35.2)
+
+Keep PUBLIC_MUTATIONS_ENABLED, TRUST_VERCEL_PROXY, AI_INTAKE_ENABLED and REPORT_EMAIL_ENABLED
+explicitly false in Production and Preview. Under Vercel project Settings > Environment Variables check
+the scope and effective deployment for each name without exporting values. Omit LEAD_TEST_TOKEN and
+REPORT_TEST_TOKEN. Leave RESEND_API_KEY unset. The test sender is invalid for production. No Gemini
+key or model is needed. Check the Production domain and source SHA in Deployments. APP_BASE_URL must
+equal `https://tokenwise-6k71.vercel.app`. If the primary domain changes, also update the fixed homepage
+canonical in src/app/page.tsx and its tests. Never infer the canonical from request headers.
+
+### Response policy
+
+The production build enforces a same-origin CSP, blocks framing, plugins, external form actions, eval
+and inline event handlers. Static Next hydration and inline chart styles still use unsafe-inline.
+This leaves inline script injection risk. Preserve output escaping. Before tightening further, trial
+nonce or hash policies in report-only mode on an isolated deployment. Nonces require dynamic rendering.
+Keep reports local and redact sensitive URLs. The general referrer policy is strict-origin-when-cross-origin.
+Report pages, images and API responses use no-referrer. Never apply a CDN cache override to these routes.
+Check the actual edge after any future release for overridden headers or injected scripts.
+
+### Proxy sign-off
+
+Production admission requires NODE_ENV=production, VERCEL=1, VERCEL_ENV=production and explicit trust.
+The application reads one normalized x-vercel-forwarded-for IP, ignores ordinary forwarding headers,
+checks Origin against APP_BASE_URL and rejects cross-site fetches. Origin alone cannot protect a direct
+origin or alternate deployment URL. Public writes also require the mutation flag. AI has a separate gate.
+
+1. Inventory Production domains, deployment-specific URLs, aliases, preview hosts and any upstream
+   proxies in Settings > Domains and Deployment Protection. Restrict alternate ingress to authenticated
+   team members or deny it. Ensure direct origin access cannot avoid the firewall. Verify any existing
+   protection exceptions. If an alternate route remains accessible it must have equivalent controls.
+2. With separate approval, use a disposable environment matching the same ingress settings, protected
+   by team authentication and with no production secrets. Keep all activation flags off. Use a temporary
+   authenticated, read-only diagnostic that compares normalizeIp against the operator's independently
+   known egress IP and returns only match, mismatch or invalid. Disable caching and header/body logging.
+   Do not add public diagnostics or return raw IPs.
+3. From two known networks check IPv4 and IPv6. Use controlled header fixtures for ordinary forwarding
+   fields, a conflicting platform field, duplicate values and malformed identity. The only acceptable
+   outcomes are the actual client identity or rejection. Check mapped IPv4 normalization. Verify
+   unauthenticated access to the diagnostic is denied on every alias. Compare the actual production
+   ingress configuration with the tested one. Any unverified upstream or identity source blocks trust.
+4. Remove the diagnostic, verify it is inaccessible and record only date, deployment, pass/fail and
+   reviewer. Recheck after routing changes. See [Vercel request headers](https://vercel.com/docs/headers/request-headers).
+
+### Firewall setup for anonymous reads
+
+Review [rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting),
+[rule operators](https://vercel.com/docs/vercel-firewall/vercel-waf/rule-configuration) and
+[pricing](https://vercel.com/docs/vercel-firewall/vercel-waf/usage-and-pricing) first.
+Check project entitlement, existing rules and usage. Counters are regional. Hobby includes one rate-limit
+rule within three custom rules and 1,000,000 allowed requests. Pro has up to 40 rules and usage billing.
+Enterprise limits and pricing depend on the agreement. Do not accept new charges without approval.
+
+In the project open Firewall > Configure > Custom Rules > New Rule. Use Request Path without query
+parameters. For every rule below choose Rate Limit, Fixed Window, 60 seconds, IP as the sole key and
+Too Many Requests (429). Count all matching requests, including misses and HEAD. Avoid grouping by slug.
+
+| Available rules | Rule | Request Path conditions | Requests |
+| --- | --- | --- | ---: |
+| Two | Report PNG | Starts with `/r/` AND contains `/opengraph-image` | 20 |
+| Two | Report HTML | Starts with `/r/` AND does not contain `/opengraph-image` | 60 |
+| One | All reports | Starts with `/r/` | 20 |
+
+Use either the first two rows or the shared stricter limit. Put the PNG rule first. Check for preceding
+bypass rules. Save Rule, then Review Changes. Publish only in a separately authorized change.
+Confirm matches in Firewall traffic for both routes and inspect 429s. Test enforcement in isolation
+with a temporary low threshold. Log-only rules do not enforce. Do not exempt crawlers by user agent.
+If unavailable, keep publication off and restrict report ingress until an equivalent approved edge
+control exists. The mutation limiter does not protect anonymous reads.
+
+### Isolated verification and release gates
+
+- Run [the read-only checks](supabase/verify-production.sql) in Supabase SQL Editor as an authorized
+  operator. Compare signatures with all six migrations. Expect only service_role SELECT on estimates.id,
+  no client execution, one unstopped control row, no invariant failures and no unresolved balances.
+  Investigate discrepancies without releasing reserved funds or replaying requests.
+- For an authorized isolated rehearsal, use a disposable database with all migrations, fake provider
+  adapters, synthetic estimates and protected test hosts. Keep production flags off. Drive the estimate,
+  preview and publication handlers through the fixture harness. Require explicit sharing consent and
+  no email request. Keep the management code only in private test memory.
+- With ordinary cache behavior, open the report and social image twice from fresh sessions. Require
+  200, no-store, no-referrer, no indexing, no shared cache HIT and no private identity or code in HTML,
+  metadata or the PNG. Revoke via the fixture handler from a separate session, check invalid and repeated
+  code behavior, then use a third session to request the same URLs without cache busters. Require 404
+  and no-store on both. No sensitive request bodies, paths or screenshots in telemetry. Dispose of fixtures.
+  Repeat through a protected equivalent CDN before sign-off. Third-party preview copies can persist.
+- Keep trust, mutation, email and AI approvals separate. Verify Redis durability and eviction settings
+  and the rollback target before any later activation. No flag changes are part of this hardening patch.
+
+### Emergency rollback
+
+Block writes at the edge first. If reads are leaking, deny report paths too. Restore the previously
+verified disabled deployment via Deployments > Instant Rollback if available. Set all four flags false
+in affected scopes and rebuild with those values before restoring traffic if necessary. Environment
+edits alone do not change running deployments. Verify all aliases, disabled responses and ordinary
+manual calculations. Preserve revocations, budget history, idempotency and rate-limit counters.
+Do not replay mail or AI requests. Reconcile in-flight work before any reactivation.
+
 ## Task 27 admission and release checklist
 
 Keep PUBLIC_MUTATIONS_ENABLED, TRUST_VERCEL_PROXY, REPORT_EMAIL_ENABLED and AI_INTAKE_ENABLED false. The deployment has no approved Gemini profile. No hosted configuration is implied.

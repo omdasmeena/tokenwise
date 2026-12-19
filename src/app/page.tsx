@@ -8,6 +8,7 @@ import { models } from "@/domain/catalog/models";
 import { cachePolicies, hasRate, pricedModes, prices } from "@/domain/catalog/prices";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://tokenwise-6k71.vercel.app/" },
   title: "Free LLM Cost Calculator and Optimizer | TokenWise",
   description: "Estimate monthly LLM API costs across providers. Compare model changes, caching, batching and routing using published rates. No account required.",
 };
