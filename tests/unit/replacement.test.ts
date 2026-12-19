@@ -35,7 +35,7 @@ test("preview, opt-in and quality floor checks cannot be bypassed by trial disco
 
 test("each candidate must fit its own context and output caps", () => {
   const id = "gemini-4-carbon";
-  expect(audit({ ...astra, inputTokens: 1049000 }).exclusions)
+  expect(audit({ ...astra, model: "gpt-6.1-terra", inputTokens: 1049000 }).exclusions)
     .toContainEqual(expect.objectContaining({ id, code: "context-overflow" }));
   expect(audit({ ...astra, outputTokens: 70000 }).exclusions)
     .toContainEqual(expect.objectContaining({ id, code: "output-overflow" }));

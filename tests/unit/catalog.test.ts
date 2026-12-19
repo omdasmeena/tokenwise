@@ -20,8 +20,10 @@ test("B12 is scoped to general chat and the exact benchmark effort", () => {
   const request = { ...usage(astra, "gemini-4-neon", date), baseline: astra.model,
     task: astra.task, quality: astra.quality, scopeMatches: true, effort: "xHigh" as const };
   expect(evidenceFor(request.id, "Chat")).toMatchObject({
-    grade: "Frontier", effort: "xHigh", references: ["B12"], confidence: "medium",
+    grade: "Standard", effort: "xHigh", references: ["B12"], confidence: "medium",
   });
+  expect(checkRecommendation({ ...request, quality: "Must stay frontier" }).reason).toBe("below-quality-floor");
+  expect(evidenceFor(astra.model, "Chat")).toMatchObject({ grade: "Frontier", effort: "Max" });
   expect(checkRecommendation(request).status).toBe("qualified");
   expect(checkRecommendation({ ...request, scopeMatches: false }).reason).toBe("scope-mismatch");
   expect(checkRecommendation({ ...request, effort: "High" }).status).toBe("conditional");
@@ -36,6 +38,14 @@ test("DeepSeek peak windows exclude holidays and use exclusive UTC end times", (
   expect(deepSeekPeriod({ utcMilliseconds: start, chinesePublicHoliday: false })).toBe("peak");
   expect(deepSeekPeriod({ utcMilliseconds: start, chinesePublicHoliday: true })).toBe("off-peak");
   expect(deepSeekPeriod({ utcMilliseconds: Date.UTC(2026, 11, 15, 4) })).toBe("off-peak");
+});
+
+test("Astra and Sol input caps apply even when total context still fits", () => {
+  for (const id of ["gpt-6.3-astra", "gpt-6.2-sol"] as const) {
+    const request = { ...usage(astra, id, date), input: 922000 };
+    expect(checkPricing(request).ok).toBe(true);
+    expect(checkPricing({ ...request, input: 922001 })).toMatchObject({ ok: false, reason: "input-overflow" });
+  }
 });
 
 test("batch request and byte caps are enforced separately", () => {

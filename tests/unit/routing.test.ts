@@ -11,10 +11,11 @@ test.each([[40, "2", "5", "reviewed-default"], [70, "4", "3", "override"]] as co
     expect(routing).toMatchObject({ percent: easyPercent, source });
     const routes = plans.filter(p => p.routing);
     expect(routes.length).toBeGreaterThan(0);
+    // B12 now supports keeping Astra on the primary leg.
+    expect(routes.some(p => p.allocations[0].id === astra.model)).toBe(true);
     for (const p of routes) {
       expect(p.allocations).toMatchObject([{ segment: "primary", requests: primary }, { segment: "easy", requests: easy }]);
-      // Astra lacks chat evidence even though it remains a valid baseline.
-      expect(p.allocations.some(a => a.id === astra.model)).toBe(false);
+      expect(p.allocations[1].id).not.toBe(astra.model);
     }
   });
 

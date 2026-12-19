@@ -27,7 +27,7 @@ test("duplicate assignments and dominated routes cannot occupy extra slots", () 
 
 test("quality floor removes Standard alternatives without adding a trial to fill the gap", () => {
   const strict = priced({ ...astra, quality: "Must stay frontier" }, reviewed);
-  expect(ids(strict.recommendations)).toEqual(["gemini-4-neon", "gemini-4-carbon"]);
+  expect(ids(strict.recommendations)).toEqual(["gemini-4-carbon"]);
   for (const plan of strict.recommendations)
     expect(plan.allocations[0].assessment.evidence.grade).toBe("Frontier");
   expect(strict.trial).toBeNull();

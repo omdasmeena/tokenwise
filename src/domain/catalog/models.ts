@@ -11,14 +11,14 @@ export const models = {
   "gpt-6.3-astra": {
     id: "gpt-6.3-astra", name: "GPT-6.3 Astra", provider: "OpenAI",
     revision: null, role: "Flagship", availability: "listed",
-    context: 1050000, maxOutput: 128000, longDecodeOutput: null,
+    context: 1050000, maxInput: 922000, maxOutput: 128000, longDecodeOutput: null,
     modes: ["standard", "batch", "fast", "background"], features: openAIFeatures,
     cache: "supported", batch: "supported",
   },
   "gpt-6.2-sol": {
     id: "gpt-6.2-sol", name: "GPT-6.2 Sol", provider: "OpenAI",
     revision: null, role: "Middle", availability: "listed",
-    context: 1050000, maxOutput: 128000, longDecodeOutput: null,
+    context: 1050000, maxInput: 922000, maxOutput: 128000, longDecodeOutput: null,
     modes: ["standard", "batch", "fast", "background"], features: openAIFeatures,
     cache: "supported", batch: "supported",
   },

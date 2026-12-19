@@ -27,11 +27,11 @@ async function synthetic(overrides: { band?: Partial<Band>; metadata?: object; p
 
 test("active periods include effectiveFrom and exclude effectiveUntil", async () => {
   const { calculateBaseline } = await synthetic({
-    band: { effectiveFrom: "2026-12-16", effectiveUntil: "2026-12-17" },
+    band: { effectiveFrom: "2026-12-20", effectiveUntil: "2026-12-21" },
   });
   expect(calculateBaseline([astra], date).status).toBe("unavailable");
-  expect(calculateBaseline([astra], "2026-12-16").status).toBe("complete");
-  expect(calculateBaseline([astra], "2026-12-17").status).toBe("unavailable");
+  expect(calculateBaseline([astra], "2026-12-20").status).toBe("complete");
+  expect(calculateBaseline([astra], "2026-12-21").status).toBe("unavailable");
 });
 
 test.each([{ currency: "EUR" }, { unit: "tokens" }])("rejects unsupported snapshot %j", async metadata => {

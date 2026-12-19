@@ -15,10 +15,10 @@ type Cell = keyof typeof cells;
 type Signal = readonly [Cell, string, string, string?];
 const none: Signal = ["I/D/U", "", "No verified task match"];
 
-// MODEL_TIERS.md r2, ordered as tasks. Settings apply to cited scopes only.
+// MODEL_TIERS.md r3, ordered as tasks. Settings apply to cited scopes only.
 const matrix: Record<ModelId, readonly [Signal, Signal, Signal, Signal, Signal, Signal]> = {
   "gpt-6.3-astra": [
-    none,
+    ["Q/A/F", "B12", "General preference rank 1", "Max"],
     none,
     none,
     ["C/B/U", "G1", "App changes", "Medium"],
@@ -50,7 +50,7 @@ const matrix: Record<ModelId, readonly [Signal, Signal, Signal, Signal, Signal, 
     ["C/B/U", "G1", "Bounded cross-app follow-up", "xHigh"],
   ],
   "claude-fable-5-2": [
-    ["Q/A/St", "B12", "General preference rank 8", "Max"],
+    ["Q/A/St", "B12", "General preference rank 6", "Max"],
     none,
     none,
     none,
@@ -58,7 +58,7 @@ const matrix: Record<ModelId, readonly [Signal, Signal, Signal, Signal, Signal, 
     ["C/A/U", "B4", "Terminal-Bench 4.1"],
   ],
   "claude-opus-5-5": [
-    ["Q/A/St", "B12", "General preference rank 5", "High"],
+    ["Q/A/St", "B12", "General preference rank 8", "High"],
     none,
     none,
     ["C/B/U", "P7", "Long-running coding"],
@@ -82,7 +82,7 @@ const matrix: Record<ModelId, readonly [Signal, Signal, Signal, Signal, Signal, 
     ["C/C/U", "G2", "Delegated subagent work"],
   ],
   "gemini-4-carbon": [
-    ["Q/A/F", "B12", "General preference rank 1", "High"],
+    ["Q/A/F", "B12", "General preference rank 2", "High"],
     none,
     none,
     ["C/B/U", "P13", "Complex software engineering"],
@@ -90,7 +90,7 @@ const matrix: Record<ModelId, readonly [Signal, Signal, Signal, Signal, Signal, 
     ["C/B/U", "P13", "Autonomous multi-step tasks"],
   ],
   "gemini-4-neon": [
-    ["Q/A/F", "B12", "General preference rank 3", "xHigh"],
+    ["Q/A/St", "B12", "General preference rank 4", "xHigh"],
     none,
     none,
     ["C/B/U", "P14", "Complex software engineering"],

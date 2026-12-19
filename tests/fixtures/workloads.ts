@@ -2,7 +2,7 @@ import type { ValidatedWorkload } from "@/contracts/workloadSchema";
 import { estimate } from "@/domain/cost/estimate";
 import { buildPlans, type Review } from "@/domain/cost/plans";
 
-export const date = "2026-12-15";
+export const date = "2026-12-19";
 export const astra: ValidatedWorkload = {
   id: "workload-1", provider: "OpenAI", model: "gpt-6.3-astra", allowAlternative: false,
   monthlyRequests: 100000, inputTokens: 1500, outputTokens: 500,

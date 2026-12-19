@@ -59,6 +59,8 @@ export const workloadSchema = fields.superRefine((row, ctx) => {
   if (model.maxOutput !== null && integer.test(String(row.outputTokens)) &&
       Number.isSafeInteger(output) && output > model.maxOutput)
     error("outputTokens", "This model allows up to " + model.maxOutput.toLocaleString("en-US") + " output tokens.");
+  if (countsValid && "maxInput" in model && input > model.maxInput)
+    error("inputTokens", "This model allows up to " + model.maxInput.toLocaleString("en-US") + " input tokens.");
   if (countsValid && input + output > model.context) {
     for (const field of ["inputTokens", "outputTokens"] as const)
       error(field, "Combined tokens exceed the " + model.context.toLocaleString("en-US") + " token context window.");

@@ -1,5 +1,5 @@
-export const catalogVersion = "2026-12-15-r2";
-export const observedOn = "2026-12-15";
+export const catalogVersion = "2026-12-19-r3";
+export const observedOn = "2026-12-19";
 
 export type Provider = "OpenAI" | "Anthropic" | "Google" | "Mistral AI"
   | "DeepSeek" | "Groq" | "Together AI";
@@ -14,6 +14,7 @@ export type Model = Readonly<{
   role: "Flagship" | "Premium" | "Middle" | "Economy" | "Larger production" | "Preview";
   availability: "listed" | "production" | "preview";
   context: number;
+  maxInput?: number;
   maxOutput: number | null;
   longDecodeOutput: number | null;
   modes: readonly Mode[];

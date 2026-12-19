@@ -1,6 +1,6 @@
 ﻿# TokenWise model selection and task evidence
 
-**Research date 2026-12-15 UTC.** Catalog 2026-12-15-r2. Advisory research labels only. No live inference or private evaluation was performed. See [pricing and model documentation](PRICING_SOURCES.md) for exact revision mappings, commercial limitations and P references.
+**Evidence review 2026-12-19 UTC.** Catalog 2026-12-19-r3. Advisory research labels only. No live inference or private evaluation was performed. See [pricing and model documentation](PRICING_SOURCES.md) for exact revision mappings, commercial limitations and P references.
 
 ## Selection
 
@@ -8,11 +8,11 @@ Choose general text endpoints across a range of capabilities and costs. Within e
 
 - **OpenAI** (P1–P4) selects Astra, Sol, Terra and Luna across the current GPT-6 family.
 - **Anthropic** (P7–P8) includes Opus as an additional premium comparison alongside Fable, Sonnet and Haiku.
-- **Google** (P11–P15) uses Carbon, Neon and Hydrogen in the Gemini 4 text family. Hydrogen is the economical pick within this family. Exclude deprecated Argon.
+- **Google** (P11–P15) uses Carbon, Neon and Hydrogen in the Gemini 4 text family. Hydrogen represents the economy slot. This selection does not establish a provider-wide smallest model across other families. Exclude deprecated Argon.
 - **Mistral AI** (P18–P21) samples Large, Small and the 3B Ministral. Small is a relative middle choice for this sample.
 - **DeepSeek** (P24) lists two distinct direct models. Flash aliases cannot fill a third slot.
 - **Groq** (P26–P28) offers two production GPT OSS sizes in this sample. The third open-weight model, Qwen, is a preview with no assigned middle role. The 120B model is the larger production option, without a claim of universal superiority.
-- **Together AI** (P35–P37) is a separate alternative for three non-preview open-weight endpoints. It cannot fill slots under Groq or DeepSeek. Confirm assignment permission before adding another host.
+- **Together AI** (P35–P37) is a separate alternative for three non-preview open-weight endpoints. It cannot fill slots under Groq or DeepSeek. The brief lists Together and Groq as examples of acceptable hosted open-weight providers.
 
 The 19 original-provider listings include 18 non-preview candidates. Together AI brings the research set to 22. See the pricing register for availability criteria. The only preview here is Groq Qwen3.8. DeepSeek Pro and Flash map to DeepSeek-V4-Pro-0813 and DeepSeek-V4.1-Flash-1214 respectively. Treat other IDs as listed endpoints without assuming immutable backing revisions.
 
@@ -33,7 +33,7 @@ Columns follow the assignment order. Chat, Classification / Extraction, Summariz
 
 | Provider | API model ID | Role | Chat | Class/extract | Summary | Code | RAG/QA | Agent | Sources |
 |---|---|---|---|---|---|---|---|---|---|
-| OpenAI | gpt-6.3-astra | Flagship | I/D/U | I/D/U | I/D/U | C/B/U | I/D/U | C/B/U | G1, B4–5 |
+| OpenAI | gpt-6.3-astra | Flagship | Q/A/F | I/D/U | I/D/U | C/B/U | I/D/U | C/B/U | B12, G1, B4–5 |
 | OpenAI | gpt-6.2-sol | Middle | I/D/U | I/D/U | I/D/U | C/B/U | I/D/U | C/B/U | G1, B9 |
 | OpenAI | gpt-6.1-terra | Middle | I/D/U | I/D/U | C/B/U | C/B/U | I/D/U | C/B/U | G1, P31 |
 | OpenAI | gpt-6-luna | Economy | I/D/U | C/B/U | I/D/U | C/C/U | I/D/U | C/B/U | G1, B13 |
@@ -42,7 +42,7 @@ Columns follow the assignment order. Chat, Classification / Extraction, Summariz
 | Anthropic | claude-sonnet-5-5 | Middle | I/D/U | I/D/U | I/D/U | C/C/U | I/D/U | C/A/U | B2, B13 |
 | Anthropic | claude-haiku-5-5 | Economy | I/D/U | C/B/U | C/B/U | I/D/U | I/D/U | C/C/U | G2, B13 |
 | Google | gemini-4-carbon | Flagship | Q/A/F | I/D/U | I/D/U | C/B/U | I/D/U | C/B/U | B12, P13 |
-| Google | gemini-4-neon | Middle | Q/A/F | I/D/U | I/D/U | C/B/U | I/D/U | C/A/U | B12, P14, B4 |
+| Google | gemini-4-neon | Middle | Q/A/St | I/D/U | I/D/U | C/B/U | I/D/U | C/A/U | B12, P14, B4 |
 | Google | gemini-4-hydrogen | Economy | I/D/U | I/D/U | I/D/U | C/B/U | I/D/U | C/B/U | P15 |
 | Mistral AI | mistral-large-4-0 | Flagship | I/D/U | I/D/U | I/D/U | C/C/U | I/D/U | C/C/U | B7 |
 | Mistral AI | mistral-small-4-0-26-03 | Middle | I/D/U | I/D/U | I/D/U | I/D/U | I/D/U | I/D/U | B11 |
@@ -58,26 +58,27 @@ Columns follow the assignment order. Chat, Classification / Extraction, Summariz
 
 ### Coverage and scope
 
-132 cells = **4 qualified, 40 conditional, 88 ineligible**. All 88 ineligible cells have unverified grades, including six preview exclusions. Another 40 conditional cells have unverified grades, making **128 unverified grades** overall. The four qualified cells belong to Chat. No other category has a qualified destination. Counts describe candidate models before removing the current model or applying user constraints.
+132 cells = **5 qualified, 40 conditional, 87 ineligible**. All 87 ineligible cells have unverified grades, including six preview exclusions. Another 40 conditional cells have unverified grades, making **127 unverified grades** overall. The five qualified cells belong to Chat. No other category has a qualified destination. Counts describe candidate models before removing the current model or applying user constraints.
 
 The reference case is general conversational preference, using the exact B12 effort, default geography and standard text pricing within verified limits. Exclude tools, discounts and unknown billing modes. Charge all billable reasoning output. If the selected setting cannot be matched to the endpoint, demote to conditional for evaluation. Block the quote if its required price is unknown.
 
 ### Grade decisions
 
-The following rank bands are TokenWise review assumptions for B12 only. Ranks 1–3 support Frontier, 4–10 Standard and 11–15 Minimum acceptable in this snapshot. Lower ranks or missing data receive no grade. These thresholds do not establish statistical differences. All four grade decisions have **medium** evidence confidence and apply only to the benchmark's general text preference scope.
+The following rank bands are TokenWise review assumptions for B12 only. Ranks 1–3 support Frontier, 4–10 Standard and 11–15 Minimum acceptable in this snapshot. Lower ranks or missing data receive no grade. These thresholds do not establish statistical differences. All five grade decisions have **medium** evidence confidence and apply only to the benchmark's general text preference scope.
 
 | Model and setting | Rationale and pricing | Limitation |
 |---|---|---|
-| Gemini 4 Carbon High | B12 rank 1, Frontier, P11/P13 | Overall preference cannot verify a domain-specific support bot. |
-| Gemini 4 Neon xHigh | B12 rank 3, Frontier, P11/P14 | Lower effort may change results and cost. |
-| Claude Opus 5.5 High | B12 rank 5, Standard, P7/P8 | Does not demonstrate parity with the top three. |
-| Claude Fable 5.2 Max | B12 rank 8, Standard, P7/P8 | Max effort and a historic snapshot limit transfer. |
+| GPT-6.3 Astra Max | B12 rank 1, Frontier, P2/P32 | Requires Max effort and counting all reasoning tokens. |
+| Gemini 4 Carbon High | B12 rank 2, Frontier, P11/P13 | Overall preference cannot verify a domain-specific support bot. |
+| Gemini 4 Neon xHigh | B12 rank 4, Standard, P11/P14 | Lower effort may change results and cost. |
+| Claude Opus 5.5 High | B12 rank 8, Standard, P7/P8 | Does not demonstrate parity with the top three. |
+| Claude Fable 5.2 Max | B12 rank 6, Standard, P7/P8 | Max effort and a historic snapshot limit transfer. |
 
 Earlier terminal-only grades are withdrawn. A comparable command-line benchmark is useful for evaluation candidates, but cannot qualify a general agent. No Minimum acceptable grade is implied by price or absence of evidence.
 
 ## Evidence register
 
-Sources B1–B13 retain the original December 15 observations. B3 exposed no usable scores. B14–B16 and G1–G2 extend the review. Unknown settings remain unresolved.
+Sources B1–B11 and B13 retain the original December 15 observations. B3 exposed no usable scores. B14–B16 and G1–G2 extend the review. Unknown settings remain unresolved.
 
 ### Provider guidance and additional task evidence
 
@@ -91,7 +92,7 @@ For code cells based on B2, B6–B9 or B16, repository or terminal performance i
 
 ### Comparable subsets and independent checks
 
-- [B12 · Text Arena](https://arena.ai/leaderboard/chat/text?styleControl=off). The overall text view with styleControl=off displayed a November 22, 2026 snapshot, 427 models. Carbon High ranked 1 with rating 1,527. Neon xHigh ranked 3, Opus 5.5 High ranked 5 and Fable 5.2 Max ranked 8. These are historical ordinal preferences with different effort settings. No numeric ratings inferred for the latter three.
+- [B12 · Text Arena](https://arena.ai/leaderboard/chat/text?styleControl=off). December 17, 2026 snapshot, 431 models and 9,505,901 votes, style control off. The effort-specific ranks above measure overall preference. Neon moves from third to fourth and no longer clears the Frontier threshold.
 - [B4 · OpenAI Astra release](https://openai.com/index/introducing-gpt-6-3-astra/). In column order Astra, Opus 5.5, Fable 5.2 and Neon, Terminal-Bench 4.1 reported 67.3%, 65.8%, 65.8% and 61.2%. FrontierCode-AA 2.0 reported 48.4%, 46.9%, 48.8% and 44.4%. Use the first table only. Exact effort matching across providers remains U. The small gaps do not establish statistical significance.
 - [B5 · Artificial Analysis](https://artificialanalysis.ai/evaluations/terminalbench-4-1). Independent Terminal-Bench 4.1 leaderboard showed Astra Xhigh 66.7% and Max 66.2%. These differ from B4 yet fall in the same proposed band. Preserve run settings separately. Do not average them.
 - [B3 · Terminal-Bench 2.0](https://www.tbench.ai/leaderboard/terminal-bench/2.0). The accessible leaderboard rendered blank result rows. No score extracted. Version 2.0 is outside the comparison above.

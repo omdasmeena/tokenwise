@@ -53,7 +53,8 @@ const saving = z.strictObject({ monthly: amounts, annual: amounts });
 export const publicSnapshotV1 = z.strictObject({
   version: z.literal(1),
   engineVersion: z.literal(engineVersion),
-  catalogVersion: z.literal(catalogVersion),
+  // Preserve immutable r2 projections without repricing them under the r3 grades.
+  catalogVersion: z.literal([catalogVersion, "2026-12-15-r2"]),
   evaluationDate: z.string().refine(validDate),
   workloads: z.array(z.strictObject({
     current: identity,

@@ -52,6 +52,7 @@ function limitIssue(u: Usage) {
   if (!isModelId(u?.id)) return "invalid-model";
   const model = models[u.id];
   if (!count(u.input) || !count(u.output) || u.input + u.output === 0) return "invalid-tokens";
+  if ("maxInput" in model && u.input > model.maxInput) return "input-overflow";
   if (u.input + u.output > model.context) return "context-overflow";
   if (u.longDecode !== undefined && typeof u.longDecode !== "boolean") return "invalid-long-decode";
   if (u.longDecode && (!model.longDecodeOutput || u.mode !== "standard")) return "unsupported-long-decode";

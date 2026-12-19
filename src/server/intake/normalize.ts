@@ -62,7 +62,8 @@ export function normalize(text: string, description: string) {
     if (model) {
       const info = models[model];
       if (provider && info.provider !== provider) invalid();
-      if ((inputTokens ?? 0) + (outputTokens ?? 0) > info.context ||
+      if (("maxInput" in info && (inputTokens ?? 0) > info.maxInput) ||
+          (inputTokens ?? 0) + (outputTokens ?? 0) > info.context ||
           (info.maxOutput !== null && outputTokens !== null && outputTokens > info.maxOutput)) invalid();
       if (info.maxOutput === null) warnings.push("unknown_output_limit");
     }

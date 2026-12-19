@@ -79,6 +79,8 @@ test("exact matched partial subtotals and unavailable workloads", async () => {
 });
 test("nested private fields and inconsistent numeric projections fail independently", () => {
   const view = structuredClone(preview.view);
+  expect(checkedPreview({ ...view, catalogVersion: "2026-12-15-r2" }).view.catalogVersion).toBe("2026-12-15-r2");
+  expect(() => checkedPreview({ ...view, catalogVersion: "unknown" })).toThrow();
   expect(checkedPreview(Object.fromEntries(Object.entries(view).reverse())).hash).toBe(preview.hash);
   expect(() => checkedPreview({ ...view, email: emailRequest.email })).toThrow();
   view.workloads[0].monthlyInputTokens = "0";
