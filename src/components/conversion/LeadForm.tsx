@@ -1,4 +1,3 @@
-import { emailNotice } from "@/contracts/email";
 import { useRef, useState } from "react";
 import type { WorkloadDraft } from "@/contracts/workload";
 import type { Review } from "@/domain/cost/plans";
@@ -45,7 +44,7 @@ export function LeadForm({ purpose, context, efficient }: {
       const data = await response.json();
       if (response.status === 200 && data?.code === "accepted") {
         retry.current = null;
-        setDone(emailNotice(data.emailStatus));
+        setDone("Your details were saved. No confirmation email was sent.");
       } else if (data?.code === "disabled") {
         setError("Registration is currently closed. Your estimate is still available.");
       } else if (response.status === 422 || response.status === 409) {
@@ -70,10 +69,12 @@ export function LeadForm({ purpose, context, efficient }: {
     <p role="status" ref={feedback} tabIndex={-1} className={error ? "warning" : "text-sm"}>
       {done ? "Request accepted. " + done : busy ? "Submitting…" : error}
     </p>
-    {!done && <form aria-labelledby="lead-title" onSubmit={submit}>
+    {process.env.SHOW_PUBLIC_FORMS !== "true" && process.env.SHOW_LOCAL_FIXTURES !== "true"
+      ? <p>Public signup is closed.</p> : !done && <form aria-labelledby="lead-title" onSubmit={submit}>
+      {process.env.SHOW_LOCAL_FIXTURES === "true" && <p>Test registrations only. Public signup is closed.</p>}
       <fieldset disabled={busy} className="min-w-0 space-y-4">
-        <legend className="hint">Test registrations only. Public signup is closed. Submitting saves your contact details
-          and workloads privately. Nothing is published.</legend>
+        <legend className="hint">Submitting saves your contact details and workloads privately.
+          Nothing is published. No confirmation email will be sent. Future contact is not guaranteed.</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="field">Email (required)<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
           <label className="field">Company (optional)<input name="company" maxLength={100} autoComplete="organization" /></label>
@@ -91,7 +92,7 @@ export function LeadForm({ purpose, context, efficient }: {
             "I agree to receive ongoing email alerts about model price changes."}</span>
         </label>
         <button type="submit" className="rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {meterline ? "Submit inquiry" : "Register for price alerts"}
+          {meterline ? "Submit inquiry" : "Register interest in price alerts"}
         </button>
       </fieldset>
     </form>}

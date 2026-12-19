@@ -9,7 +9,15 @@ const policy = [
   "script-src 'self' 'unsafe-inline'", "script-src-attr 'none'",
 ].join("; ");
 
+// Display hints only. Route handlers enforce admission independently at runtime.
+const publicForms = process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" &&
+  process.env.TRUST_VERCEL_PROXY === "true" && process.env.PUBLIC_MUTATIONS_ENABLED === "true";
 const nextConfig: NextConfig = {
+  env: {
+    SHOW_PUBLIC_FORMS: String(publicForms),
+    SHOW_LOCAL_FIXTURES: String(!process.env.VERCEL),
+    SHOW_REPORT_EMAIL: String(publicForms && process.env.REPORT_EMAIL_ENABLED === "true"),
+  },
   poweredByHeader: false,
   async headers() {
     const privateHeaders = [{ key: "Referrer-Policy", value: "no-referrer" }];

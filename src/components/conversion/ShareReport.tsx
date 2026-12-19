@@ -7,6 +7,7 @@ import { PublicReport } from "../results/PublicReport";
 type Saved = { estimateId: string; ownerToken: string; previewDigest: string; preview: PublicSnapshotV1 };
 const button = "rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60";
 const messages = new Map([
+  ["email_disabled", "Report email is unavailable. Uncheck the email option to publish a link."],
   ["disabled", "Sharing is closed pending production safeguards. Your calculation is unchanged."],
   ["invalid_consent", "Check sharing consent and the optional email address."],
   ["conflict", "This request conflicts with a previous save. Recalculate to start a new preview."],
@@ -42,7 +43,8 @@ export function ShareReport({ context }: { context: LeadContext }) {
       const body = JSON.stringify(action === "save" ? context : action === "revoke" ?
         (code ? { managementCode: code } : auth) : {
         ...auth, previewDigest: saved?.previewDigest, shareConsent: data?.has("shareConsent"),
-        emailRequest: email ? { email: data?.get("email"), consent: data?.has("emailConsent") } : undefined,
+        emailRequest: process.env.SHOW_REPORT_EMAIL === "true" && email
+          ? { email: data?.get("email"), consent: data?.has("emailConsent") } : undefined,
       });
       if (!retry.current || retry.current.body !== body || action === "save")
         retry.current = { key: crypto.randomUUID(), body };
@@ -96,8 +98,11 @@ export function ShareReport({ context }: { context: LeadContext }) {
     <h3 id="share-title" className="font-semibold">Save and share report</h3>
     <p role="status" tabIndex={-1} ref={feedback}>{busy ? "Working…" : notice}</p>
     {!saved ? <>
-      <p className="hint">Save workloads privately for 24 hours and preview before sharing. Public sharing is currently closed.</p>
-      <button type="button" disabled={busy} className={button} onClick={() => submit("save")}>Save and preview</button>
+      {process.env.SHOW_PUBLIC_FORMS === "true" || process.env.SHOW_LOCAL_FIXTURES === "true" ? <>
+        {process.env.SHOW_LOCAL_FIXTURES === "true" && <p>Local testing only. Public sharing is closed.</p>}
+        <p className="hint">Save workloads privately for 24 hours and preview before sharing.</p>
+        <button type="button" disabled={busy} className={button} onClick={() => submit("save")}>Save and preview</button>
+      </> : <p className="hint">Public sharing is currently closed.</p>}
     </> : link ? <>
       <a className="block wrap-anywhere underline" href={link} target="_blank" rel="noreferrer">{link}</a>
       <div className="flex flex-wrap gap-3">
@@ -133,8 +138,10 @@ export function ShareReport({ context }: { context: LeadContext }) {
       <form aria-label="Share report" onSubmit={event => { event.preventDefault(); void submit("share", event.currentTarget); }}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm">
           <label><input type="checkbox" name="shareConsent" required /> I agree to publish this exact preview (required).</label>
-          <label><input type="checkbox" name="emailConsent" checked={email} onChange={e => setEmail(e.target.checked)} /> I also request a report email (delivery currently disabled).</label>
-          {email && <label className="field">Report email (required)<input type="email" name="email" required maxLength={254} /></label>}
+          {process.env.SHOW_REPORT_EMAIL === "true" ? <>
+            <label><input type="checkbox" name="emailConsent" checked={email} onChange={e => setEmail(e.target.checked)} /> I also request a report email.</label>
+            {email && <label className="field">Report email (required)<input type="email" name="email" required maxLength={254} /></label>}
+          </> : <p>Copy the link after publishing. Report email is unavailable.</p>}
           <button className={button} type="submit">Publish report</button>
         </fieldset>
       </form>

@@ -104,6 +104,8 @@ export async function handleReport(request: Request, action: Action, store: Stor
     const auth = { p_id: parsed.data.estimateId, p_owner: digest(parsed.data.ownerToken) };
     const input = action === "publish" ? share.parse(body) : null;
     if (protect) await admit(request, action);
+    if (protect && input?.emailRequest && process.env.REPORT_EMAIL_ENABLED !== "true")
+      return reply(422, "email_disabled");
     // The random owner token is the HMAC key. Replays reproduce the capability
     // without keeping either bearer credential in the database.
     const secret = input ? createHmac("sha256", input.ownerToken)

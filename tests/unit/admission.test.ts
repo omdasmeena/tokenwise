@@ -93,6 +93,19 @@ test("timeout, outage and invalid limiter responses stay private", async () => {
     expect(await response.text()).not.toContain("sensitive");
   }
 });
+test("disabled email cannot persist a pending delivery or prevent link-only sharing", async () => {
+  const save = vi.spyOn(database, "publish").mockResolvedValue({
+    code: "published", slug: "a".repeat(64), created: true, lead: null,
+  });
+  const rejected = await publish(request(share));
+  expect(rejected.status).toBe(422);
+  expect(await rejected.json()).toMatchObject({ code: "email_disabled" });
+  expect(save).not.toHaveBeenCalled();
+  const link = await publish(request({ ...share, emailRequest: undefined }));
+  expect(link.status).toBe(201);
+  expect(await link.json()).toMatchObject({ emailStatus: "not_requested" });
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ p_email: null, p_email_consent: false }));
+});
 test("publication survives recipient throttling and replay never reclaims email", async () => {
   vi.stubEnv("REPORT_EMAIL_ENABLED", "true");
   const record = { code: "published", slug: "a".repeat(64), lead: crypto.randomUUID(), emailStatus: "pending" };
