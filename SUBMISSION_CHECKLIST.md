@@ -1,17 +1,17 @@
 # TokenWise submission checklist
 
-Source: Credex Web Development Intern Assignment, Round 1, Meterline LLM Cost Optimizer, eight pages. Task 39 commit a14b3c9 confirmed on GitHub main. Task 40 assets reviewed locally. Earlier hosted checks retain their original scope. Complete means evidence exists for that row. Partial means some requirements remain unmet. Pending means evidence or action is missing. Local demonstrations cannot establish hosted behavior.
+The Credex Round 1 brief lists 13 root documents. The [submission form](https://docs.google.com/forms/d/e/1FAIpQLSdGCKAJyrLrK6iActtK0Ho3k8JIA3j7V3agEi1cIeO-vrBPnA/viewform?usp=send_form) also requires DEVLOG.md. The table tracks document contents separately from publication. Hosted results below apply to the revisions identified.
 
 ## Submission gates · pages 1, 5, 7 and 8
 
 | Status | Required outcome | Evidence or remaining action |
 | --- | --- | --- |
-| Pending | One Google Form response by release date + 6 days at 11:59 PM IST. Late entries excluded. | Confirm the actual release notice and form URL. The first Git date alone cannot establish the deadline. |
-| Partial | Public [GitHub repository](https://github.com/omdasmeena/tokenwise) with all exact root filenames in plain Markdown and CI at the specified path | New files are local. Verify access signed out after the final push. Missing items can cause automatic rejection. |
+| Pending | Submit one response within six days of receipt. The brief specifies 11:59 PM IST on release date + 6 days. | Check the original invitation date. Keep the confirmation email and check spam if it has not arrived within an hour. |
+| Verify before submission | Public [GitHub repository](https://github.com/omdasmeena/tokenwise) with 14 root Markdown files and the CI workflow | Confirm the 14 links below open on public main and the latest [CI run](https://github.com/omdasmeena/tokenwise/actions) is green before answering the form. |
 | Complete | Reachable [live deployment](https://tokenwise-6k71.vercel.app/) without login | Operator confirmed Incognito access. On 2026-12-19 an independent anonymous GET returned HTTP 200 without following redirects. Fresh Chrome loaded TokenWise on the submitted hostname with the manual form and Calculate button visible. |
 | Complete | Mobile Lighthouse on deployed URL, Performance ≥85, Accessibility ≥90, Best Practices ≥90 | [Task 37 results](TESTS.md#task-37-production-mobile-lighthouse) on the public calculator scored **97 / 100 / 100**. SEO 92, no required minimum. [Final report](docs/lighthouse/2026-12-20-mobile.html) · [Raw JSON](docs/lighthouse/2026-12-20-mobile.json). |
-| Complete | Meaningful Git messages on five or more calendar dates | 37 commits through Task 38 across Dec 15–20, 2026. All six dates fall within the December 15–20 build log. Conventional Commits preferred. |
-| Partial | Six daily log entries and honest AI disclosure, no invented interviews, no unsupported price or benchmark claims | ChatGPT and Codex disclosed. Day 6 and real conversations remain outstanding. Record ambiguities in BUILD_LOG.md. No questions to the hiring team during the week. |
+| Complete | Meaningful Git messages on five or more calendar dates | 39 commits through 3751bde across Dec 15–20, 2026. All six dates fall within the December 15–20 build log. Conventional Commits preferred. |
+| Partial | Six daily log entries and honest AI disclosure, no invented interviews, no unsupported price or benchmark claims | ChatGPT and Codex disclosed. Six daily entries complete. Three real interviews remain outstanding. |
 | Complete | Permitted frontend, justified choice, original dashboard, TypeScript preferred | Next.js, React, TypeScript, custom Tailwind UI and Recharts. See [architecture](ARCHITECTURE.md). |
 | Partial | No private dependencies, closed-source libraries, builder templates, hardcoded secrets or client-side LLM calls | npm lockfile and server adapters present. Prior scoped secret checks passed. Review final staged files and dependency licenses before submission. |
 
@@ -40,16 +40,17 @@ Source: Credex Web Development Intern Assignment, Round 1, Meterline LLM Cost Op
 | Partial | 6. Unique public URL, remove email and company, retain models, volumes and savings | [Projection](src/server/reports/projection.ts) and [routes](src/app/r). No live publication evidence. |
 | Partial | Dynamic savings Open Graph image and Twitter/X tags | [Social implementation](src/app/r) and [tests](tests/unit/social.test.ts). Valid public report and image still need end-to-end proof. |
 
-## Required files · pages 5–7
+## Required files (14 root Markdown documents plus the CI workflow)
 
 | Status | Exact artifact | Required content and evidence |
 | --- | --- | --- |
-| Complete locally | [README.md](README.md) | Two-sentence overview and audience, four screenshots, MP4 link, install, run, deploy, environment settings, five Decisions with trade-offs and deployment link. Six feature statuses, stack, limitations, production Lighthouse and 356/356 tests included. All five asset paths resolve locally. Check anonymous access after the Task 40 push. |
+| Complete | [README.md](README.md) | Two-sentence overview and audience, four screenshots, MP4 link, install, run, deploy, environment settings, five Decisions with trade-offs and deployment link. Six feature statuses, stack, limitations, production Lighthouse and 356/356 tests included. All five public downloads matched their originals. |
 | Complete | [ARCHITECTURE.md](ARCHITECTURE.md) | Mermaid diagram, description-to-report flow, stack rationale, latency and cost controls, 10,000 reports/day plan. |
-| Partial | [BUILD_LOG.md](BUILD_LOG.md) | Six exact Day N -- YYYY-MM-DD headings, Hours worked, Shipped today, Learned, Stuck on and Tomorrow. Days 1–5 have 21 confirmed hours so far, with no days off. Update Day 5 only if more time is worked. Complete Day 6 after the work is done. |
-| Complete locally | [RETRO.md](RETRO.md) | Five answers of 208, 200, 201, 215 and 167 words. Covers double counting, independent revocation, synthetic intake replay, ChatGPT and Codex, and five reasoned scores. The boundary regression caught the missing input limits during assisted development. No manual discovery or live Gemini failure is claimed. |
-| Complete locally | [TESTS.md](TESTS.md) | File, purpose and commands, 356 passing cases in 29 unit files at Task 38. Exceeds eight total, five cost including overlap and two LLM validation minimums. The new catalog input-cap regression is included. |
-| Partial | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Push to main runs lint, types and tests. [14c2635 passed](https://github.com/omdasmeena/tokenwise/actions/runs/50525376001). Final submission SHA must be green. |
+| Complete | [DEVLOG.md](DEVLOG.md) | Engineering milestones, architecture, financial correctness, validation, deployment evidence and limitations. Required by the form. |
+| Complete | [BUILD_LOG.md](BUILD_LOG.md) | Six dated entries with all five fields, 27 confirmed hours and no days off. See Task 42. |
+| Complete | [RETRO.md](RETRO.md) | Five answers of 208, 200, 201, 215 and 167 words. Covers double counting, independent revocation, synthetic intake replay, ChatGPT and Codex, and five reasoned scores. The boundary regression caught the missing input limits during assisted development. No manual discovery or live Gemini failure is claimed. |
+| Complete | [TESTS.md](TESTS.md) | File, purpose and commands, 356 passing cases in 29 unit files at Task 38. Exceeds eight total, five cost including overlap and two LLM validation minimums. The new catalog input-cap regression is included. |
+| Complete | [.github/workflows/ci.yml](.github/workflows/ci.yml) | [Run 50605600457](https://github.com/omdasmeena/tokenwise/actions/runs/50605600457) passed for 3751bde. Check any later submission SHA separately. |
 | Complete | [PRICING_SOURCES.md](PRICING_SOURCES.md) | Provider headings and model input/output, cache write/read per million, URLs and check dates. Reviewed for 22 listings. Unknown terms remain blocked. |
 | Partial | [MODEL_TIERS.md](MODEL_TIERS.md) | Per-task evidence and judgment notes. Missing grades must remain explicit. |
 | Complete | [PROMPTS.md](PROMPTS.md) | Full prompt, schema, rationale, limitation and offline failure case. |
@@ -78,12 +79,12 @@ Scope follows pages 2–4 of the brief. The signed-out production browser check 
 
 **Task 36 checks.** 97 targeted tests passed across ten files. TypeScript, ESLint on the four components and Git whitespace checks passed. Local static rendering checked the batch wording, three grades, reasons, waterfall text and both enabled and closed form states. No hosted flags changed. Task 37 results are linked above.
 
-## Final preparation order
+## Final submission checks
 
-1. Schedule all three interviews. Do not expose diagnostics or turn on paid or unverified paths. Record only genuine notes.
-2. During the first hour complete interviews and leave Day 6 pending until work concludes. Keep the production Lighthouse evidence with the submission.
-3. Review provider coverage and the call offer after the next release. Keep the existing real adapters. Live AI needs an approved exact model, proven bounded charge and dedicated key. Hosted writes need trusted ingress, isolated persistence and revocation evidence. Delivery additionally needs verified sender credentials. Keep blocked paths disclosed if prerequisites are unavailable.
-4. In the final hour review the staged file list, include docs/demo and docs/lighthouse, exclude credentials and temporary diagnostics, obtain approval for publishing, confirm CI on the actual final SHA, open both links signed out and submit the form once. Save the receipt.
+1. Verify the published commit includes the development history and all six daily entries. Check the public calculator and demo without signing in.
+2. Report the actual commit-day count and latest CI result. Record 27 hours and disclose ChatGPT and Codex.
+3. Disclose missing interviews, limited benchmark coverage and disabled live integrations. The customer worksheet contains no interview evidence.
+4. Review personal details and availability, then submit once and retain the receipt.
 
 **Optional only after the MVP:** live model spot-check, CSV import, automated price-change emails, embeddable widget and launch post. Additional infrastructure work earns no substitute for required deliverables.
 
@@ -93,17 +94,22 @@ Scope follows pages 2–4 of the brief. The signed-out production browser check 
 - [Evidence matrix](MODEL_TIERS.md) covers 132 cells. Five Chat settings qualify, 40 cells are conditional and 87 are ineligible. Classification/extraction, summarization, code generation, RAG/Q&A and agentic work still need comparable task evaluations at the selected effort and quality floor.
 - 356 tests across 29 files and TypeScript passed locally. The [reference case](PRICING_SOURCES.md#submission-reference) gives $3,200 → $1,200 → $960 with hypothetical commitment. No paid calls or deployment.
 
-## Task 40 demo and screenshots · PASS locally
+## Task 40 demo and screenshots · PASS
 
 The README requirement on page 5 is at least three screenshots and a demo video link. The PDF specifies no narration, video length, external host or mandatory sequence. The separate live URL remains required.
 
 - [Start](docs/demo/start.png) and [dashboard](docs/demo/dashboard.png) retained. [Workload](docs/demo/workload.png) and [recommendations](docs/demo/options.png) refreshed for the 24-hour batch condition and current quality tiers. All four PNGs are 1360 × 850.
 - [Silent walkthrough](docs/demo/tokenwise.mp4) runs 38.07 seconds at 1360 × 850, H.264, 15 fps. FFmpeg decoded all 571 frames. Chrome reached the end at 4× without a playback error.
 - Synthetic manual input, reviewed assumptions, $3,200 baseline, $1,200 qualified plan, hypothetical $960 final bill, charts and alternatives. No credentials or personal records are visible. The walkthrough makes no claim of live AI extraction, lead storage, email delivery or report publication.
-- After push, open the README signed out, verify the four images and download or play the linked MP4.
+- Anonymous downloads of all four PNGs and the MP4 matched their local SHA-256 hashes.
 
-## Task 41 · PARTIAL PASS · 2026-12-20
+## Task 41 · PASS · 2026-12-20
 
-- [Local validation](TESTS.md#task-41-verification--2026-12-20) passed lint, type checking, 356 tests across 29 files, production build and Git whitespace checks. All 13 required root documents and the CI workflow exist locally.
-- Public repository and calculator returned HTTP 200. Production revision unconfirmed. [Green CI](https://github.com/omdasmeena/tokenwise/actions/runs/50527977519) covers Task 39 only. Task 40 remains local. All five demo downloads returned HTTP 404 on main.
-- Verify media and CI on the published candidate. Three interviews and Day 6 remain pending. Provider coverage, quality evidence, live integration gaps and form submission remain open as listed above. Activation flags unchanged.
+- Local lint, type checking, 356 tests in 29 files, production build and whitespace checks passed. The [pre-publication record](TESTS.md#task-41-verification--2026-12-20) predates the successful push.
+- Local HEAD and GitHub main matched [3751bded879d9c9caef9a38cba9f397349b38d8c](https://github.com/omdasmeena/tokenwise/commit/3751bded879d9c9caef9a38cba9f397349b38d8c). [CI run 50605600457](https://github.com/omdasmeena/tokenwise/actions/runs/50605600457) passed for that exact commit. Vercel reported a successful deployment. The public calculator returned HTTP 200.
+
+## Task 42 · PASS · Final build log
+
+- Checked the original Credex PDF (pages 5, 7 and 8). Six entries cover December 15–20 with Hours worked, Shipped today, Learned, Stuck on and Tomorrow. Confirmed hours total 27 (4 + 5 + 3 + 4 + 5 + 6).
+- Git records 39 commits through 3751bde (7, 13, 2, 4, 8, 5 by IST date). Six distinct dates satisfy the five-day minimum.
+- Three interviews, provider and benchmark gaps, disabled live integrations and form submission remain open.
