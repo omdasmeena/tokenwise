@@ -5,9 +5,8 @@ No product analytics provider is configured. Events and targets below are propos
 ## Primary decisions
 
 - **North star — weekly sessions completing a valid estimate.** Count distinct sessions showing a fully priced dashboard from estimate_completed, once each Monday–Sunday. Aim for 100 per week. This measures access to a usable cost comparison even without signup. Separate partial results.
-- **Weekly completion rate.** Divide completing sessions by landing sessions using landing_viewed and estimate_completed. Aim for 40%. Compare sources before changing form copy. Sessions approximate visitor opportunities and can include repeat visitors.
-- **Monthly qualified conversion.** Divide completing sessions with a new consented Meterline inquiry by all completing sessions. Target 2% after activation. Exclude alerts, retries and email requests. Low conversion may reflect eligibility. Track offers shown separately.
-- **Monthly cost per qualified lead.** Divide infrastructure plus outreach invoices by new eligible Meterline lead records. Aim below $15, the assumed first-month lead value in [unit economics](UNIT_ECONOMICS.md). Reassess spend above that level.
+
+Three inputs drive this count. Measure landing sessions, the fraction starting a workload and the fraction of starters reaching a fully priced estimate. For example, 250 × 80% × 50% = 100. Instrument landing, first edit and completion first. If fewer than 20% of 200 landing sessions finish, prioritize input simplification over distribution. After signup opens, if fewer than two qualified inquiries result from 200 completed estimates, revisit targeting before adding traffic.
 
 ## Proposed events
 

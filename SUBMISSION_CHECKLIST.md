@@ -1,6 +1,6 @@
 # TokenWise submission checklist
 
-Source: Credex Web Development Intern Assignment, Round 1, Meterline LLM Cost Optimizer, eight pages. Documentation reviewed through 3f09803 (Task 38). Earlier hosted checks retain their original scope. Complete means evidence exists for that row. Partial means some requirements remain unmet. Pending means evidence or action is missing. Local demonstrations cannot establish hosted behavior.
+Source: Credex Web Development Intern Assignment, Round 1, Meterline LLM Cost Optimizer, eight pages. Task 39 commit a14b3c9 confirmed on GitHub main. Task 40 assets reviewed locally. Earlier hosted checks retain their original scope. Complete means evidence exists for that row. Partial means some requirements remain unmet. Pending means evidence or action is missing. Local demonstrations cannot establish hosted behavior.
 
 ## Submission gates · pages 1, 5, 7 and 8
 
@@ -44,7 +44,7 @@ Source: Credex Web Development Intern Assignment, Round 1, Meterline LLM Cost Op
 
 | Status | Exact artifact | Required content and evidence |
 | --- | --- | --- |
-| Complete locally | [README.md](README.md) | Two-sentence overview and audience, four screenshots, MP4 link, install, run, deploy, environment settings, five Decisions with trade-offs and deployment link. Six feature statuses, stack, limitations, production Lighthouse and 356/356 tests included. Demo files are reserved for a separate Task 40 commit. Verify links after that push. |
+| Complete locally | [README.md](README.md) | Two-sentence overview and audience, four screenshots, MP4 link, install, run, deploy, environment settings, five Decisions with trade-offs and deployment link. Six feature statuses, stack, limitations, production Lighthouse and 356/356 tests included. All five asset paths resolve locally. Check anonymous access after the Task 40 push. |
 | Complete | [ARCHITECTURE.md](ARCHITECTURE.md) | Mermaid diagram, description-to-report flow, stack rationale, latency and cost controls, 10,000 reports/day plan. |
 | Partial | [BUILD_LOG.md](BUILD_LOG.md) | Six exact Day N -- YYYY-MM-DD headings, Hours worked, Shipped today, Learned, Stuck on and Tomorrow. Days 1–5 have 21 confirmed hours so far, with no days off. Update Day 5 only if more time is worked. Complete Day 6 after the work is done. |
 | Complete locally | [RETRO.md](RETRO.md) | Five answers of 208, 200, 201, 215 and 167 words. Covers double counting, independent revocation, synthetic intake replay, ChatGPT and Codex, and five reasoned scores. The boundary regression caught the missing input limits during assisted development. No manual discovery or live Gemini failure is claimed. |
@@ -92,3 +92,18 @@ Scope follows pages 2–4 of the brief. The signed-out production browser check 
 - Local catalog 2026-12-19-r3 covers OpenAI (4), Anthropic (4), Gemini (3), Mistral (3), DeepSeek (2), Groq (2 production plus 1 preview) and Together (3). Together covers the hosted open-weight range. Economy roles describe selected families. No third distinct direct DeepSeek model was listed. Mistral and Together lack verified separate output limits for these entries.
 - [Evidence matrix](MODEL_TIERS.md) covers 132 cells. Five Chat settings qualify, 40 cells are conditional and 87 are ineligible. Classification/extraction, summarization, code generation, RAG/Q&A and agentic work still need comparable task evaluations at the selected effort and quality floor.
 - 356 tests across 29 files and TypeScript passed locally. The [reference case](PRICING_SOURCES.md#submission-reference) gives $3,200 → $1,200 → $960 with hypothetical commitment. No paid calls or deployment.
+
+## Task 40 demo and screenshots · PASS locally
+
+The README requirement on page 5 is at least three screenshots and a demo video link. The PDF specifies no narration, video length, external host or mandatory sequence. The separate live URL remains required.
+
+- [Start](docs/demo/start.png) and [dashboard](docs/demo/dashboard.png) retained. [Workload](docs/demo/workload.png) and [recommendations](docs/demo/options.png) refreshed for the 24-hour batch condition and current quality tiers. All four PNGs are 1360 × 850.
+- [Silent walkthrough](docs/demo/tokenwise.mp4) runs 38.07 seconds at 1360 × 850, H.264, 15 fps. FFmpeg decoded all 571 frames. Chrome reached the end at 4× without a playback error.
+- Synthetic manual input, reviewed assumptions, $3,200 baseline, $1,200 qualified plan, hypothetical $960 final bill, charts and alternatives. No credentials or personal records are visible. The walkthrough makes no claim of live AI extraction, lead storage, email delivery or report publication.
+- After push, open the README signed out, verify the four images and download or play the linked MP4.
+
+## Task 41 · PARTIAL PASS · 2026-12-20
+
+- [Local validation](TESTS.md#task-41-verification--2026-12-20) passed lint, type checking, 356 tests across 29 files, production build and Git whitespace checks. All 13 required root documents and the CI workflow exist locally.
+- Public repository and calculator returned HTTP 200. Production revision unconfirmed. [Green CI](https://github.com/omdasmeena/tokenwise/actions/runs/50527977519) covers Task 39 only. Task 40 remains local. All five demo downloads returned HTTP 404 on main.
+- Verify media and CI on the published candidate. Three interviews and Day 6 remain pending. Provider coverage, quality evidence, live integration gaps and form submission remain open as listed above. Activation flags unchanged.

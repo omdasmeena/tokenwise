@@ -26,36 +26,23 @@ Cost = (3,000 × $0.10 + 750 × $0.40) / 1,000,000 = **$0.0006** per request, or
 
 The [admission ledger](src/server/intake/budget.ts) limits authorizations to $5 per UTC day, or $150 over 30 days and at most $155 over 31 days. Provider invoices have no independent guarantee from this control. Manual estimation incurs zero inference cost.
 
-## Assumed monthly acquisition scenarios
+## Contract and acquisition assumptions
 
-Assume $100 monthly outreach spend, $200 monthly revenue per converted account and $50 variable servicing cost per account. The separate hypothetical 20% discount illustrates potential savings for teams willing to commit to predictable usage.
+Assume a 12-month gateway subscription at $200 per month excluding pass-through tokens. Annual contract value is $2,400. At $50 variable servicing cost per month, gross contribution is $150 monthly or $1,800 yearly, a 75% margin. These are assumptions.
 
-| Assumption or result | Conservative | Base | Optimistic |
-| --- | ---: | ---: | ---: |
-| Visitors | 1,000 | 2,500 | 5,000 |
-| Completion rate | 20% | 40% | 50% |
-| Completed estimates | 200 | 1,000 | 2,500 |
-| Qualified leads per completion | 1% | 2% | 3% |
-| Qualified Meterline inquiries | 2 | 20 | 75 |
-| Lead-to-customer rate | 5% | 10% | 12% |
-| Expected customers | 0.1 | 2 | 9 |
-| Revenue per customer | $200 | $200 | $200 |
-| New monthly recurring revenue | $20 | $400 | $1,800 |
-| Infrastructure | $70 | $70 | $70 |
-| Contribution after acquisition | -$155 | $130 | $1,180 |
+Use the [30-day plan](GTM.md) with zero advertising spend. Value founder time at $25 per hour. Assume 5% of report users book a call and 20% of bookings convert, including no-shows. Each completion yields 0.01 expected customers.
 
-Multiply each funnel count by the next rate. Fractional customers represent expectations. Count at most one completion per visitor and deduplicate consented inquiries. Exclude alerts and shares.
+| Channel | Reports | Hours | Expected customers | Time CAC |
+| --- | ---: | ---: | ---: | ---: |
+| GitHub and developer communities | 15 | 6 | 0.15 | $1,000 |
+| Organic search | 25 | 5 | 0.25 | $500 |
+| LinkedIn | 20 | 4 | 0.20 | $500 |
+| Meterline gateway invoice | 40 | 2 | 0.40 | $125 |
 
-## Decision rules
+Each channel has $0 direct paid CAC. Time CAC divides hours times $25 by expected customers. With 100 reports, five calls and one expected customer, blended acquisition cost including infrastructure is 17 × $25 + $70 = $495. Payback takes $495 / $150 = 3.3 months. Annual gross contribution after this allocation is $1,305 before other overhead. Allocate each month’s fixed costs once to that month’s acquisition cohort.
 
-Let S = infrastructure + outreach = $170. Base-case calculations follow.
+## Break-even and scale
 
-- Cost per completed estimate = S / completions = $0.17.
-- Cost per qualified lead = S / leads = $8.50.
-- Cash customer acquisition cost = S / new customers = $85.
-- New monthly recurring revenue = new customers × $200 = $400.
-- Contribution = revenue − ($50 × customers) − S = $130.
-- Contribution margin after acquisition = contribution / revenue = 32.5%.
-- Break-even customers = ceiling(S / ($200 − $50)) = 2.
+At 100 reports the annual contribution test is 100 × booking rate × close rate × $1,800 > $495. Combined conversion must exceed 0.275%. With 5% booking, closing must exceed 5.5%. With 20% closing, booking must exceed 1.375%. First-month payback requires over 3.3% combined conversion. At 1%, the first month loses $345 including time and earns $80 excluding time. A full $155 inference month would erase the cash surplus.
 
-At 10% conversion, expected first-month value per lead before acquisition is $15. Halving conversion leaves one customer and a $20 deficit. Adding $155 of inference expense alone turns base contribution into a $25 deficit. Exclusions include founder labor, engineering, taxes, payment fees, churn and sales delays. Three interviews remain pending. Validate willingness to commit, servicing costs and conversion before allocating spend.
+Reaching $1M ARR by month 18 requires 417 active accounts at $2,400 each, or $1,000,800 ARR. Without churn that needs 41,700 completed reports and 2,085 bookings. After 100 reports in month one, the remaining 17 months average about 2,447 reports each. Meterline would need wider invoice distribution, sustained closing rates and contract renewals. The initial plan alone falls short.

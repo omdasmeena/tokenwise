@@ -2,11 +2,11 @@
 
 TokenWise helps engineers and founders check the monthly cost of LLM workloads before switching models or buying capacity. Enter usage without a login to compare provider plans and see how routing, caching, batching or a hypothetical Meterline commitment could affect the bill.
 
-[Live calculator](https://tokenwise-6k71.vercel.app/) · [GitHub repository](https://github.com/omdasmeena/tokenwise) · [Demo video (MP4)](docs/demo/tokenwise.mp4) · [Checklist](SUBMISSION_CHECKLIST.md) · [CI](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml)
+[Live calculator](https://tokenwise-6k71.vercel.app/) · [GitHub repository](https://github.com/omdasmeena/tokenwise) · [Demo video (38 seconds, silent MP4)](docs/demo/tokenwise.mp4) · [Checklist](SUBMISSION_CHECKLIST.md) · [CI](https://github.com/omdasmeena/tokenwise/actions/workflows/ci.yml)
 
 ## What works today
 
-The public calculator opens without signing in. The four screenshots and silent MP4 below show a local production build with synthetic inputs. They predate the latest catalog review.
+The public calculator opens without signing in. The screenshots and video show the manual flow from local production builds using synthetic inputs. The calculator computes the results. The walkthrough makes no AI, database or email requests.
 
 | Feature | Production status |
 | --- | --- |
@@ -26,6 +26,8 @@ The public calculator opens without signing in. The four screenshots and silent 
 Next.js 16 App Router and React 19 render the editor and dashboard. The browser runs the deterministic TypeScript cost engine and renders Recharts charts with Tailwind CSS styling. Zod validates data at boundaries. Server routes recompute estimates before persistence and use restricted Supabase PostgreSQL functions. Protected writes depend on Upstash Redis admission controls. Gemini and Resend are optional server integrations. See the [architecture and data flow](ARCHITECTURE.md).
 
 ## Reproduce the demo
+
+[Watch or download the MP4](docs/demo/tokenwise.mp4). If GitHub shows a file preview, choose **Download raw file**. Follow the workload entry at 0:03, review assumptions at 0:12, check the dashboard at 0:18 and compare alternatives at 0:24. The evidence panel opens at 0:29.
 
 Choose OpenAI GPT-6.3 Astra in the repository catalog, 100,000 monthly requests, 1,500 input and 500 output tokens per request, Chat, Good enough is fine, and zero prefix and batch shares. For this example, confirm the general text chat assumption under **Review optimization assumptions**. Calculate, then inspect the first recommendation's evidence.
 

@@ -1,95 +1,51 @@
-﻿# TokenWise architecture
-
-**Design for review · Credex Web Development Intern Assignment 2026**
+# TokenWise architecture
 
 ## 1. Product and scope
 
-TokenWise would give developers and engineering teams a free, reproducible estimate of monthly and annual LLM costs and the savings available under stated assumptions. Users could calculate without an account, email address or AI call. Meterline, a fictional capacity seller, would receive leads only when users opt in.
+TokenWise estimates recurring LLM costs for engineers and founders before they commit to a provider change. The browser can calculate without a network request after loading the app. The optional server paths handle extraction, private snapshots, consented leads, public projections and transactional report email. Meterline is fictional.
 
-The repository currently contains a starter App Router page, layout, global styles, favicon and public assets. The features, services, tables, limits and operational targets below are proposals. No provider prices, model rankings or service guarantees have been verified for this design.
-
-### Six-day MVP
-
-Build one application with a reviewed pricing catalog, deterministic estimator, editable AI intake, dashboard, consent-based report saving, transactional email and separate lead actions. Include all validation, privacy controls, rate limits, atomic budget enforcement and release checks from day one. Section 19 describes later operational improvements. This proposal describes the target system. See README.md for current implementation and release gates.
+**Release status at a1b98fe.** Manual estimation works in the local production build. An anonymous GET returned HTTP 200 and a clean Chrome session displayed the manual estimator. Intake, public writes and delivery remain closed. The flows below describe implemented paths and launch requirements, including gated behavior. The [checklist](SUBMISSION_CHECKLIST.md) separates code from hosted evidence.
 
 ## 2. Technology choices
 
-| Layer | Choice and reason |
+| Component | Reason and cost |
 | --- | --- |
-| Existing application | Next.js 16.5.1, React 19.3.1 and strict TypeScript 5. Keep one deployment for pages and HTTP handlers. Preserve the existing @/* alias to src/* and Tailwind 4.3.3 Turbopack configuration. |
-| Proposed UI | Use selected shadcn/ui controls for accessible forms and Recharts for the interactive breakdown. Always provide equivalent text and tables. |
-| Contracts and intake | Zod for runtime validation and inferred TypeScript types. Gemini would extract fields on the server only. |
-| Persistence | Supabase PostgreSQL for transactional budget enforcement, immutable estimates and private contacts. Upstash Redis for short-lived distributed request counters. |
-| Delivery | Resend for transactional messages. Send the report link directly after the database transaction commits. |
-| Quality and hosting | Vitest for pure calculations and contracts, browser tests for user flows, GitHub Actions for checks, Vercel for previews and production. |
+| Next.js App Router, React and strict TypeScript | One deployable project serves a prerendered landing page, interactive drafts, server-only handlers and dynamic social images. Shared types reduce drift but network payloads still need runtime checks. |
+| Tailwind and Recharts | Custom forms avoid a template and let labels, focus and responsive tables follow the workflow. Loading charts after calculation keeps chart code off the initial path. |
+| Zod and a pure TypeScript cost engine | The same contracts validate reviews and server inputs. Decimal strings and integer arithmetic make invoices and waterfall steps reproducible without model calls. |
+| PostgreSQL via Supabase | Transactions bind publication, consent and idempotency together. RPC grants and RLS restrict direct access. Migrations add operational overhead. |
+| Upstash Redis | Atomic expiring counters work across stateless instances. Failure blocks writes while the manual calculator remains usable. |
+| Gemini and Resend adapters | Schema-constrained extraction can reduce manual entry. Separate delivery after commit keeps a mail failure from losing a report. Both require independent release evidence. |
 
-Only the starter dependencies and dev, build, start and lint scripts are present. Validate proposed SDK compatibility, service quotas, data processing terms and costs before adoption.
+## 3. Implementation map
 
-## 3. Proposed repository layout
-
-Existing files and proposed additions are shown together. Braces group sibling files. Generated directories are omitted.
-
-~~~text
-tokenwise/
-  AGENTS.md  ARCHITECTURE.md  README.md  .gitignore
-  package.json  package-lock.json  tsconfig.json  next-env.d.ts
-  next.config.ts  eslint.config.mjs  vitest.config.ts
-  .github/workflows/ci.yml
-  public/
-  supabase/migrations/
-  src/
-    app/
-      layout.tsx  page.tsx  globals.css  favicon.ico
-      r/[slug]/
-        page.tsx  not-found.tsx  opengraph-image.tsx
-      api/
-        intake/route.ts
-        estimates/route.ts
-        reports/route.ts
-        leads/route.ts
-    components/
-      ui/
-      intake/{DescriptionForm,ReviewFields}.tsx
-      workload/{Estimator,WorkloadList,WorkloadRow}.tsx
-      results/{Dashboard,Totals,ModelTable,StrategyChart,LineAdvice}.tsx
-      conversion/{SaveReportForm,PublicPreview,LeadForm}.tsx
-    hooks/useWorkloadDraft.ts
-    contracts/{workload,intake,estimate,report,lead}.ts
-    domain/
-      catalog/{types,models,prices,evidence,eligibility}.ts
-      cost/{money,baseline,plans,price,rank,attribute,estimate}.ts
-    server/
-      {env,db,guards,rateLimit,budget}.ts
-      intake/{gemini,prompt,normalize}.ts
-      reports/{repository,projectPublic,metadata}.ts
-      leads/{repository,resend}.ts
-  tests/{unit,fixtures,integration,e2e}/
-~~~
+- [Entry page](src/app/page.tsx), [workload editor](src/components/workload/Estimator.tsx), [dashboard](src/components/results/Dashboard.tsx) and [conversion forms](src/components/conversion).
+- [Contracts](src/contracts), [catalog](src/domain/catalog) and [cost functions](src/domain/cost) shared across browser and server.
+- [Route handlers](src/app/api) call [admission](src/server/admission.ts), [intake](src/server/intake), [reports](src/server/reports), [leads](src/server/leads) and [mail](src/server/email).
+- [Migrations](supabase/migrations) define seven application tables and restricted routines. [Integration fixtures](tests/integration) exercise these boundaries separately.
 
 ## 4. System boundaries
 
 ~~~mermaid
 flowchart TD
-  U[Browser and local draft] -->|Optional description| I[Intake handler]
-  I --> G[Request guards and Redis]
-  I -->|Reserve before dispatch| P[(Private PostgreSQL)]
-  I -->|One bounded call| AI[Gemini]
-  AI --> V[Validate and mark inferred fields]
-  V --> R[Editable review]
-  U -->|Manual rows| R
-  R -->|Confirmed rows| E[Estimate handler]
-  E --> G
-  E --> C[Pure cost engine and versioned catalog]
-  C --> D[Results in browser]
-  E -->|Private snapshot| P
-  D -->|Explicit share or signup| S[Report and lead handlers]
-  S --> G
-  S --> P
-  P -->|Public projection only| H[Report page and social image]
-  S -->|After save commits, email report URL| M[Resend]
+  A[Manual workload] --> R[Editable rows]
+  B[Optional description] --> G[Origin and rate checks]
+  G --> L[Reserve worst-case cost in Postgres]
+  L --> I[Bounded Gemini request]
+  I --> V[Validate JSON and provenance]
+  V --> R
+  I -->|Failure| A
+  R -->|Confirm| C[Browser cost engine]
+  C --> D[Dashboard]
+  D -->|Optional save or lead| S[Admission and server recomputation]
+  S --> P[(Private Postgres)]
+  P --> E[Public preview]
+  E -->|Consent and ownership| U[Publish sanitized projection]
+  U --> H[Report HTML and dynamic image]
+  U -->|Separate consent after commit| M[Resend]
 ~~~
 
-Each public write must pass guards before expensive work. The diagram shows dependencies, with execution order specified below. Only server modules may access external services. Mark them server-only and enforce import boundaries in lint checks. Domain functions accept plain typed data and have no network, UI, clock or database dependencies.
+The browser calculates immediately. Only a subsequent save or signup needs server recomputation. A reservation precedes inference. Settlement uses verified usage or conservatively retains the maximum when usage is uncertain. Redis controls frequency and PostgreSQL enforces the monetary ceiling. A lead never implies permission to publish.
 
 ## 5. User journey
 
@@ -117,13 +73,13 @@ The manual path joins at editable rows. Editing invalidates confirmation and sta
 
 ## 7. Frontend components
 
-Use a Server Component for the page shell and public report. Pass a small model selector catalog to a client Estimator with a reducer for editing, extracting, reviewing, calculating and viewing results. Ignore late responses after edits. Keep row IDs stable when reordering.
+The page shell and public report are Server Components. The client Estimator owns editable drafts and calculation state. The Intake component handles extraction and review.
 
 WorkloadRow collects provider, model, requests/month, average input and output tokens/request, task, quality floor, repeated input prefix percentage and batch-eligible request percentage. Filter models by provider. Explain that repeated text may still miss a cache. Show the task default from section 10 and let users review, override or disable routing per row.
 
-Persist versioned structured rows in localStorage after hydration. Validate restored data, flag retired models, reset review and provide Clear draft. Exclude raw descriptions, owner tokens, management codes and contact details. Warn about shared devices. If storage fails, keep editing in memory.
+Persist versioned structured rows in localStorage after hydration. Validate restored data, flag retired models, reset review and provide Reset workloads. Exclude raw descriptions, owner tokens, management codes and contact details. Warn about shared devices. If storage fails, keep editing in memory.
 
-Dashboard consumes a read-only result contract. Use keyboard-accessible controls, inline errors, a focusable review summary and a text equivalent for every chart. Mount SaveReportForm and LeadForm only after results. Public views omit owner actions.
+Dashboard consumes a read-only result contract. Use keyboard-accessible controls, inline errors, a focusable review summary and a text equivalent for every chart. Mount ShareReport and LeadForm only after results. Public views omit owner actions.
 
 ## 8. HTTP contracts
 
@@ -145,7 +101,7 @@ Use a stable error code, safe message, field paths and request ID. Return 400 fo
 
 ## 9. PostgreSQL schema
 
-Proposed logical tables use UTC timestamps, UUID primary keys unless specified, foreign keys and constrained enums. Validate versioned JSON at both write and read boundaries.
+The following table summarizes the six migrations. Consult the SQL for exact types, indexes and grants. Validate versioned JSON at both write and read boundaries.
 
 | Table | Key fields and constraints |
 | --- | --- |
@@ -154,6 +110,7 @@ Proposed logical tables use UTC timestamps, UUID primary keys unless specified, 
 | leads | id, estimate_id nullable FK with ON DELETE SET NULL, email, company?, role?, spend_band?, purpose, consent_at, consent_version, report_slug nullable FK with ON DELETE SET NULL, email_status, status, created_at |
 | budget_days | utc_day date primary key, reserved_micro_usd bigint, settled_micro_usd bigint, nonnegative checks and combined maximum 5,000,000 |
 | intake_reservations | request_id primary key, utc_day FK, maximum_micro_usd, charged_micro_usd?, status, created_at, dispatched_at? |
+| intake_control | singleton boolean primary key, stopped_at nullable timestamp for the global intake stop |
 | request_keys | session_digest, route, request_id composite primary key, payload_digest, resource_id?, status, expires_at |
 
 Index expiry columns, reservations by day and status, and lead references. Deduplicate active alerts by normalized email and purpose. Use the save request key to prevent duplicate leads and sends. Mark email as sending before dispatch and record accepted, failed or unknown afterward. Never automatically resend an ambiguous attempt.
@@ -170,7 +127,7 @@ Private estimates and lead snapshots use the server engine. Publication freezes 
 
 ### Catalog and evidence
 
-Target flagship, mid-tier and smallest offerings for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and Groq. Key entries by hosting provider and exact model revision. Record tier separately from task suitability. Require reviewed coverage of all 18 provider/tier slots before claiming full coverage. Flag unavailable slots explicitly.
+Target flagship, mid-tier and smallest offerings for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and a hosted open-weight provider such as Groq or Together. Key entries by hosting provider and exact model revision. Record tier separately from task suitability. Require reviewed coverage of all 18 provider/tier slots before claiming full coverage. Flag unavailable slots explicitly.
 
 Each versioned rate record needs currency, billing unit, effective date, context bands, region, input/output rates, cache read/write/storage rules, batch eligibility, minimums, rounding and allowable combinations. Attach official pricing and restriction URLs, retrieval dates and reviewer notes. For task evidence record the original benchmark publication or official model card, task, model revision, metric direction, evaluation settings and limitations. Compare only compatible evaluations. Missing evidence excludes a recommendation. Missing prices block affected estimates with an explanation. Never substitute zero or infer quality from tier.
 

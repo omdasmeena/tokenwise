@@ -53,13 +53,19 @@ For complete estimates, apply these rules in order.
 3. If both periods fall below $50, offer **Register for price alerts**. From $50 through $1,000 inclusive, show standard results.
 4. Withhold both offers when classifications disagree or pricing is incomplete. Label any partial subtotal and exclude unpriced usage.
 
+## Social proof (mocked)
+
+**Mock example only.** “I could show finance how much switching saved separately from what a commitment might save.” — Fictional engineering lead. No real endorsement is claimed.
+
 ## FAQ
+
+**Is my data stored?** Manual drafts stay in this browser when storage is available. Reset clears the draft. Server saves and contact forms are currently closed.
 
 **Do I need an API key?** No. Enter usage totals manually. Leave credentials and sensitive prompts out of the form.
 
 **Can AI fill in the form?** AI intake is disabled. If enabled later, it can draft workloads from a description. Review inferred values, fill missing fields and confirm before importing.
 
-**Will my invoice match?** Actual rates, cache hits, timing and contract terms may differ. Check the linked pricing sources. Test quality and latency on your own examples before switching models.
+**How accurate is this?** Actual rates, cache hits, timing and contract terms may differ. Check the linked pricing sources. Test quality and latency on your own examples before switching models.
 
 **Can I clear a saved draft?** Use **Reset workloads** on a shared device. Resetting a draft does not revoke a published link.
 

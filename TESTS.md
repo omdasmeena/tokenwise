@@ -225,8 +225,25 @@ on both pages. This small sample does not predict field performance.
 The calculator keeps the deterministic engine and form available up front. Dashboard and baseline detail code
 load on calculation, Recharts remains split with reserved space, validation reuses unchanged rows, and the unused
 mono font preload was removed. This moves some network work to first calculation. The hero uses vector artwork.
-Local performance varies with scheduling and fonts. Check real-device interaction latency, layout shifts and
-deployed Lighthouse in Task 37. Task 29 remains pending.
+Local performance varies with scheduling and fonts. Real-device interaction latency and layout shifts can differ.
+
+## Task 37 production mobile Lighthouse
+
+**PASS** on the [public homepage](https://tokenwise-6k71.vercel.app/). GitHub main matched commit 14c2635f4b4fdcd1eaa1dbd331e3d57b32f3890a. [CI passed](https://github.com/omdasmeena/tokenwise/actions/runs/50525376001) and the tokenwise-6k71 Vercel status reported success at 00:15:30 IST on December 20, 2026. Anonymous HTML included the Task 36 batch hint. The final report recorded HTTP 200 at the requested URL and its screenshot shows the TokenWise calculator.
+
+| December 20, 2026 (IST) | Performance | Accessibility | Best Practices | SEO | LCP (ms) | FCP (ms) | CLS | TBT (ms) | Speed Index (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Assignment minimum | 85 | 90 | 90 | — | — | — | — | — | — |
+| [Initial, 00:15:25](docs/lighthouse/2026-12-20-mobile-initial.json) | 98 | 100 | 100 | 100 | 1995.04 | 1545.04 | 0.000511 | 54 | 3006.23 |
+| [Final, 00:16:16](docs/lighthouse/2026-12-20-mobile.json) | **97** | **100** | **100** | 92 | 2171.29 | 1421.29 | 0.000356 | 74.5 | 3102.71 |
+
+[Download the final HTML report](docs/lighthouse/2026-12-20-mobile.html) and open locally. The first navigation began five seconds before the deployment status changed. The second determines the verdict. SEO has no required minimum. The final robots.txt audit reported a download failure, which does not establish whether the file is missing. No mandatory threshold failed.
+
+The same Lighthouse 12.8.2 mobile setup as Task 34 used simulated throttling and headless Chrome 159 on Windows. These navigation measurements cover initial load only. Timing values use numeric audit fields before display rounding. The raw reports store UTC timestamps. Reproduce with the following command from a machine with Chrome installed.
+
+~~~sh
+npx --yes lighthouse@12.8.2 https://tokenwise-6k71.vercel.app/ --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless" --output=json --output-path=../tokenwise-mobile.json
+~~~
 
 ## Task 32 release audit
 
@@ -234,7 +251,7 @@ On 2026-12-19, **351 tests in 28 Vitest files passed** on Windows x64 with Node 
 
 ### Assignment traceability
 
-The original assignment file was unavailable. This maps the supplied minimums and [architecture verification plan](ARCHITECTURE.md#16-verification-plan) to executed cases. Names are searchable in `tests/unit/<file>.test.ts`. Rows 1 through 8 alone identify eight distinct Vitest tests, including six financial and two structured-response checks.
+The original mapping predates review of the eight-page brief. This maps the supplied minimums and [architecture verification plan](ARCHITECTURE.md#16-verification-plan) to executed cases. Names are searchable in `tests/unit/<file>.test.ts`. Rows 1 through 8 alone identify eight distinct Vitest tests, including six financial and two structured-response checks.
 
 | Requirement | File and test | Independent check |
 | --- | --- | --- |
@@ -459,3 +476,516 @@ release.test.ts compares the dashboard with the serialized projection, public co
 The suite validates the pinned catalog and financial assumptions. It cannot verify live pricing, real cache hits, model quality on customer traffic or commercial commitment eligibility. Browser and PostgreSQL checks run separately from Vitest. Verify production ingress, CDN, hosted privileges and external integrations before activation.
 
 Live extraction accuracy, distributed hosted failure modes and account-level billing remain unverified.
+
+## Submission test inventory
+
+[budget.sql](tests/integration/budget.sql) checks reservation, settlement and exhaustion. Run `psql -X -v ON_ERROR_STOP=1 -f tests/integration/budget.sql` as migration owner only on a disposable database with all six migrations.
+
+Task 38 passed 356 Vitest cases across 29 files locally. Use npm test for the full unit suite. Each heading below gives a targeted command. Integration scripts and their prerequisites are covered separately above.
+
+### npm test -- tests/unit/admission.test.ts
+
+~~~text
+canonical IP ::ffff:c000:212
+canonical IP ::ffff:192.0.2.18
+canonical IP 192.0.2.18
+canonical IP 2001:0DB8:0000:0000::1
+reject
+reject 127.1
+reject 010.0.0.1
+reject a,b
+reject fe80::1%eth0
+reject 192.0.2.1:8080
+missing TRUST_VERCEL_PROXY blocks all writes
+missing VERCEL_ENV blocks all writes
+missing VERCEL blocks all writes
+missing UPSTASH_REDIS_REST_TOKEN blocks all writes
+missing UPSTASH_REDIS_REST_URL blocks all writes
+missing RATE_LIMIT_SECRET blocks all writes
+forwarding headers cannot supply identity or change deployment origin
+one atomic script checks both windows without exposing IP or recipient
+route policies propagate the actual longest TTL before any persistence
+timeout, outage and invalid limiter responses stay private
+disabled email cannot persist a pending delivery or prevent link-only sharing
+publication survives recipient throttling and replay never reclaims email
+unapproved Gemini model is blocked after rate admission, before budget or provider
+accepted requests reach restricted adapters after admission
+management code requests fail closed on limiter and database errors
+protected partial publication with accepted email
+protected partial publication with failed email
+protected partial publication with unknown email
+~~~
+
+### npm test -- tests/unit/attribution.test.ts
+
+~~~text
+a replacement opportunity can earn credit even when only batch wins
+a fixed candidate compared with DeepSeek retains two distinct signed losses
+core and five-stage waterfalls independently telescope in both periods
+fixed baseline savings use the candidate's matching price period
+~~~
+
+### npm test -- tests/unit/baseline.test.ts
+
+~~~text
+A and B price fixed workloads at their own tariffs
+C keeps both DeepSeek periods and D excludes only unpriced expenditure
+invalid and entirely unavailable collections have different outcomes
+rejects malformed dates, blocks historical rates and labels projections
+the first token beyond a threshold reprices the whole request
+one empty token category costs zero without suppressing the other
+twenty maximum request counts aggregate without Number rounding
+~~~
+
+### npm test -- tests/unit/budget.test.ts
+
+~~~text
+single integer ceiling includes potential thinking and exact boundary
+invalid evidence 0 fails before RPC
+invalid evidence 1 fails before RPC
+invalid evidence 2 fails before RPC
+invalid evidence 3 fails before RPC
+invalid evidence 4 fails before RPC
+invalid evidence 5 fails before RPC
+invalid evidence 6 fails before RPC
+no model approval or full prompt proof means no reservation
+denied reservation stopped never dispatches
+denied reservation duplicate never dispatches
+denied reservation exhausted never dispatches
+denied reservation unexpected never dispatches
+rollover release prevents dispatch and cancelled requests release only before dispatch
+successful provider usage settles once and only after atomic dispatch
+uncertain usage 0 retains full charge
+uncertain usage 1 retains full charge
+uncertain usage 2 retains full charge
+uncertain usage 3 retains full charge
+uncertain usage 4 retains full charge
+ambiguous timeout never retries or releases
+an overrun with no response revision still stops admission without inventing a tariff
+overrun persists full observed charge and requests a global stop
+ambiguous settlement can replay without another dispatch or refund
+evidence expiring during dispatch retains the full reservation without inference
+~~~
+
+### npm test -- tests/unit/catalog.test.ts
+
+~~~text
+availability never grants a quote for unknown output limits
+B12 is scoped to general chat and the exact benchmark effort
+DeepSeek peak windows exclude holidays and use exclusive UTC end times
+Astra and Sol input caps apply even when total context still fits
+batch request and byte caps are enforced separately
+~~~
+
+### npm test -- tests/unit/commitment.test.ts
+
+~~~text
+'A replacement' discounts residual qualified expenditure once
+'B partial batch' discounts residual qualified expenditure once
+'C unchanged' discounts residual qualified expenditure once
+D keeps peak and off-peak commitment amounts paired
+unverified replacement, cache and batch trials never reduce the commitment base
+aggregate the discounted rows once and expose only priced subtotals when incomplete
+sub-cent calculations and extreme aggregates are reproducible JSON
+~~~
+
+### npm test -- tests/unit/conservation.test.ts
+
+~~~text
+all generated plans conserve traffic and reconcile both period ledgers
+~~~
+
+### npm test -- tests/unit/dashboard.test.ts
+
+~~~text
+replacement and commitment preserve the assignment reference case and exact charges
+both endpoints telescope exactly across multiple workloads and match charge totals
+a period-specific cost increase stays signed in the waterfall
+incomplete totals never classify or turn unavailable costs into zero
+conditional plans have no effect on qualified totals
+synthetic zero expenditure has no slices or defined reduction percentage
+sub-cent and extreme amounts retain every digit through JSON and formatting
+savings prompts use strict unrounded boundaries and agreement across periods
+edited or replaced rows cannot show a stale dashboard
+~~~
+
+### npm test -- tests/unit/database.test.ts
+
+~~~text
+only hosted project origins and server secrets pass configuration validation
+SDK reads configuration lazily and probes only estimate IDs with no body
+adapter creation and PostgREST failures expose no exception details
+manual estimation and private snapshot construction require no database or network
+public allowlist rejects private fields, free-text identities and floating money at every level
+valid database configuration cannot authorize AI dispatch
+~~~
+
+### npm test -- tests/unit/email.test.ts
+
+~~~text
+lazy configuration validates sender and canonical origin
+missing RESEND_API_KEY
+missing APP_BASE_URL
+missing RESEND_FROM
+no sender headers or multiple recipients
+unsafe origin http://example.org
+unsafe origin https://x@evil.org
+unsafe origin https://reports.example.org?url=x
+unsafe origin https://reports.example.org/redirect
+unsafe origin https://reports.example.org#x
+unsafe origin https://127.0.0.1
+unsafe origin javascript:alert(1)
+safe HTML, plain text and exact matched financial scenarios
+partial amounts are labeled and unpriced data cannot produce a total
+unsafe slugs and private payloads are rejected
+mock acceptance is persisted once across racing calls and replay
+no claim for not_requested
+no claim for pending
+no claim for sending
+no claim for unknown
+no claim for failed
+no claim for accepted
+sanitizes HTTP 403 without retry
+sanitizes HTTP 422 without retry
+sanitizes HTTP 429 without retry
+sanitizes HTTP 409 without retry
+sanitizes HTTP 500 without retry
+network failures and malformed successes remain ambiguous
+timeout signal cancels the provider attempt
+failed finalization never authorizes a new attempt
+invalid persisted data fails before provider dispatch
+live composition refuses dispatch even with configuration
+matched qualified savings use exact costs and omit undefined percentages
+production delivery rejects the onboarding sender
+partial dispatch binding valid
+partial dispatch binding recipient
+partial dispatch binding slug
+partial dispatch binding previewDigest
+~~~
+
+### npm test -- tests/unit/intake-fallback.test.ts
+
+~~~text
+all API errors use local copy and the appropriate user action
+unknown codes including inherited keys and malformed fields fail safely
+non-JSON, invalid drafts and untrusted success envelopes never become review data
+Retry-After honors server seconds and dates without inventing a delay
+server throttling supplies a cooldown but daily exhaustion never offers retry
+client deadline also covers a stalled response body and never retries
+a deliberate abort releases the request without a timeout or network fallback
+network failure leaves manual rows usable with no further network access
+~~~
+
+### npm test -- tests/unit/intake-provider.test.ts
+
+~~~text
+A - partial extraction requires human review before calculation
+B - one invalid row blocks the entire payload and financial fields never escape
+only one complete JSON extraction can cross the provider boundary
+JSON number underflow, overflow and lossy rounding cannot create valid quantities
+invalid transport bytes and conflicting envelopes fail without leaking provider data
+only one finished model candidate with text parts is accepted
+~~~
+
+### npm test -- tests/unit/intake-review.test.ts
+
+~~~text
+invalid envelopes, unexpected values and inconsistent sources never become editable rows
+missing enum and numeric fields stay blank while zero remains explicit
+editing never changes original inference or retains confirmation
+incompatible and alternative selections require manual resolution
+append preserves incomplete manual entries and assigns new identities even on replacement
+one invalid row or overflow rejects the entire batch without mutating manual state
+a superseded response is discarded even when the transport ignores cancellation
+extraction posts only the description and stops at unconfirmed review
+~~~
+
+### npm test -- tests/unit/intake-schema.test.ts
+
+~~~text
+wire schema requires all nullable keys and enforces the same enums and limits
+strict extraction rejects invalid monthlyRequests without coercion
+strict extraction rejects invalid inputTokens without coercion
+strict extraction rejects invalid outputTokens without coercion
+strict extraction rejects invalid repeatedPrefix without coercion
+strict extraction rejects invalid batchEligible without coercion
+strict extraction rejects invalid inferred without coercion
+strict extraction rejects invalid name without coercion
+strict extraction rejects invalid provider without coercion
+strict extraction rejects invalid model without coercion
+rejects hidden metadata and invalid collection shapes
+review schema enforces exhaustive provenance, bounded warnings and mandatory review
+all twenty distinct rows retain local evidence including overlapping labels
+swapped models and unanchored drafts cannot borrow evidence from other rows
+shared sentence requires an explicit allocation
+two unnamed rows cannot reuse one model mention as separate traffic
+known limits and zero usage reject the whole draft
+unknown output limit never grants alternative consent
+~~~
+
+### npm test -- tests/unit/intake.test.ts
+
+~~~text
+production route cannot dispatch even with the feature and credentials enabled
+invalid server configuration blocks AI_INTAKE_ENABLED
+invalid server configuration blocks GEMINI_API_KEY
+invalid server configuration blocks GEMINI_INTAKE_MODEL
+invalid input 0 stops before admission and generation
+invalid input 1 stops before admission and generation
+invalid input 2 stops before admission and generation
+invalid input 3 stops before admission and generation
+invalid input 4 stops before admission and generation
+invalid input 5 stops before admission and generation
+invalid input 6 stops before admission and generation
+invalid input 7 stops before admission and generation
+counts streamed UTF-8 bytes despite missing or dishonest length
+rejects cross-origin submissions, compression, oversized declared lengths and non-JSON
+rate denial, reservation denial and guard outages never trigger inference
+strict drafts preserve provenance, gaps and unsupported references without granting IDs
+REST adapter keeps instructions separate, uses one fixed host and never follows user URLs
+deadline aborts a stalled provider without retry
+provider exceptions, rate limits and failed responses are sanitized
+rejects truncated candidates and oversized upstream envelopes
+malformed, oversized and out-of-contract model data cannot reach the browser
+a stalled request stream is cancelled before admission
+numeric evidence must cover the whole token, including grouped thousands
+preview, alternative hosts and unknown providers cannot silently become eligible
+request IDs correlate safe errors without exposing unexpected exception details
+~~~
+
+### npm test -- tests/unit/landing.test.ts
+
+~~~text
+landing link targets a focusable estimator with visible manual input
+landing metadata and copy describe catalog estimates and current availability
+~~~
+
+### npm test -- tests/unit/leads.test.ts
+
+~~~text
+Meterline uses private, recomputed money and returns no contacts, IDs or delivery claims
+efficient price alerts preserve both time bands
+rejects invalid submission 0 before persistence
+rejects invalid submission 1 before persistence
+rejects invalid submission 2 before persistence
+rejects invalid submission 3 before persistence
+rejects invalid submission 4 before persistence
+rejects invalid submission 5 before persistence
+rejects invalid submission 6 before persistence
+rejects invalid submission 7 before persistence
+rejects invalid submission 8 before persistence
+rejects invalid submission 9 before persistence
+rejects invalid submission 10 before persistence
+rejects invalid submission 11 before persistence
+rejects invalid submission 12 before persistence
+rejects invalid submission 13 before persistence
+rejects invalid submission 14 before persistence
+rejects invalid submission 15 before persistence
+rejects invalid submission 16 before persistence
+rejects invalid submission 17 before persistence
+rejects invalid submission 18 before persistence
+rejects malformed and oversized streams, foreign origins, wrong media and invalid keys
+normalized retries converge, changed inputs conflict, separate inquiries work
+duplicate active alerts receive identical private responses
+database exceptions and unavailable adapters fail closed
+production cannot enable writes even with a test authorization header
+SDK submits only to the lead RPC and rejects unexpected responses
+lossy JSON quantities cannot become eligible lead inputs
+~~~
+
+### npm test -- tests/unit/money.test.ts
+
+~~~text
+decimal operations retain all places and normalize trailing zeros
+per-million tariffs retain precision at zero, one and enormous volumes
+losses and percentages preserve sign and exact JSON-safe ratios
+display rounds half up with carry and never hides small positive costs
+fractional allocation floors once and rejects impossible shares
+~~~
+
+### npm test -- tests/unit/processing.test.ts
+
+~~~text
+zero shares generate neither caching nor batch groups
+prefix share floors to 1023 below the Astra minimum
+standalone caching at 1024 tokens substitutes reads and writes exactly once
+an odd request misses and implicit Google misses use ordinary pricing
+DeepSeek rejects unverified cache charges and unavailable batch processing
+Astra at 50% 2400 batch requires operational confirmation
+Astra at 100% 1600 batch requires operational confirmation
+three requests at 50% leave two standard requests
+joint tariffs price both groups without stacking independent savings
+~~~
+
+### npm test -- tests/unit/prompt.test.ts
+
+~~~text
+trusted payload tracks the live catalog and strict contract
+role injection cannot alter system text, schema or generation options
+bounded generation includes escaped descriptions and the response schema
+embedded examples normalize to review-required drafts with preserved provenance
+independent evidence downgrades guesses even without model-supplied inference flags
+does not confirm 1000 monthly requests from $1,000 monthly requests
+does not confirm 1000 monthly requests from 1000 words
+does not confirm 1000 monthly requests from 1000 requests/day
+does not confirm 1000 monthly requests from 250 requests/week
+does not confirm 1000 monthly requests from 1,000 requests/month or 2000 monthly requests
+does not confirm 1000 monthly requests from 1.0001k requests/month
+explicit weekly basis is preserved without trusting the output flag
+swapped or combined counts cannot be attributed to named workloads
+catalog aliases require evidence and cannot be substituted for another revision
+rejects invalid inferred keys and overflow, warns on the empty sentinel
+~~~
+
+### npm test -- tests/unit/recommendations.test.ts
+
+~~~text
+cap four passing models at three with stable ID ties regardless of discovery order
+duplicate assignments and dominated routes cannot occupy extra slots
+quality floor removes Standard alternatives without adding a trial to fill the gap
+no replacement recommendation when eligibility or evidence is missing
+matched pricing excludes equal and more expensive periods and favors lower worst cost
+recommendations retain exact sub-cent savings and large decimal amounts
+only the selected plan reconciles to the dashboard before one residual discount
+batch alternatives and combined trials remain independent of model savings
+row-specific alternatives exclude unavailable workloads and disappear with a changed snapshot
+~~~
+
+### npm test -- tests/unit/release.test.ts
+
+~~~text
+dashboard, persisted preview, HTML, social and email scenarios agree 0
+dashboard, persisted preview, HTML, social and email scenarios agree 1
+dashboard, persisted preview, HTML, social and email scenarios agree 2
+lead snapshot and publication have the same complete spending bounds
+independent requests use only the saved capability after private state is gone
+~~~
+
+### npm test -- tests/unit/replacement.test.ts
+
+~~~text
+confirmed general chat selects Neon at xHigh while unconfirmed scope stays a trial
+the original remains priceable when its task has no replacement evidence
+preview, opt-in and quality floor checks cannot be bypassed by trial discovery
+each candidate must fit its own context and output caps
+higher costs and equal costs do not displace the unchanged option
+~~~
+
+### npm test -- tests/unit/reports.test.ts
+
+~~~text
+only server computation and token digest enter persistence
+rejects forged estimate 0
+rejects forged estimate 1
+rejects forged estimate 2
+rejects forged estimate 3
+rejects forged estimate 4
+exact matched partial subtotals and unavailable workloads
+nested private fields and inconsistent numeric projections fail independently
+consent and field checks 0
+consent and field checks 1
+consent and field checks 2
+consent and field checks 3
+consent and field checks 4
+consent and field checks 5
+consent and field checks 6
+other owners and stale previews cannot publish or revoke
+publication reuses one URL and conflicts on changed consent
+email receives only the associated lead after commit and failure preserves publication
+public read preserves historical values and rejects missing, expired, revoked or corrupt data
+bounded input and sanitized unavailable response
+localhost is development-only and production mutations fail closed
+~~~
+
+### npm test -- tests/unit/routing.test.ts
+
+~~~text
+reviewed 40% 2 split keeps fractional requests with the primary
+reviewed 70% 4 split keeps fractional requests with the primary
+unreviewed, disabled, stale and whole-model splits never create two legs
+a conditional leg makes the route conditional and cannot enter the selected result
+batch rounding can erase the easy destination's standard cost advantage
+search is bounded and ranking is independent of discovery order
+~~~
+
+### npm test -- tests/unit/security-headers.test.ts
+
+~~~text
+homepage canonical is independent of runtime hosts and operator configuration
+production blocks framing, event handlers, external connections and powerful device APIs
+report, image and API referrer overrides follow the general rule and preserve cache headers
+~~~
+
+### npm test -- tests/unit/social.test.ts
+
+~~~text
+fixed savings exclude the extra hypothetical commitment
+partial matched pricing keeps each commitment with its own baseline
+zero expenditure has no percentage
+sub-cent differences survive cent rounding
+huge and tiny decimals fit the card without float conversion
+metadata advertises only the trusted canonical public image
+production suppresses image links for invalid origin http://localhost:3000
+production suppresses image links for invalid origin https://a.example/path
+production suppresses image links for invalid origin https://evil.example@trusted.example
+production suppresses image links for invalid origin
+loopback metadata works in development only
+invalid returns a generic non-cacheable image error
+missing returns a generic non-cacheable image error
+expired returns a generic non-cacheable image error
+revoked returns a generic non-cacheable image error
+corrupt returns a generic non-cacheable image error
+private returns a generic non-cacheable image error
+outage returns a generic non-cacheable image error
+image is a real non-cacheable PNG and rechecks revocation
+~~~
+
+### npm test -- tests/unit/synthetic-pricing.test.ts
+
+~~~text
+active periods include effectiveFrom and exclude effectiveUntil
+rejects unsupported snapshot {"currency":"EUR"}
+rejects unsupported snapshot {"unit":"tokens"}
+an unverified tariff cannot become a zero-cost quote
+a missing peak tariff blocks the range rather than quoting off-peak as fixed
+blocks cache policy {"write":"unverified"}
+blocks cache policy {"storage":"unverified"}
+Groq batch overrides caching even with a synthetic known prefix minimum
+a verified zero price has no defined savings percentage
+model-level cache exclusion overrides otherwise valid prices and prefix length
+unverified batch rates exclude batch plans without disabling ordinary pricing
+missing explicit write prices cannot silently become ordinary misses
+~~~
+
+### npm test -- tests/unit/workloads.test.ts
+
+~~~text
+normalizes valid draft strings without treating blanks as zero
+rejects invalid workload override {"provider":"Google"}
+rejects invalid workload override {"model":"unknown"}
+rejects invalid workload override {"task":"Other"}
+rejects invalid workload override {"quality":"Cheap"}
+rejects invalid workload override {"provider":"Groq","model":"qwen/qwen3.8-27b"}
+rejects invalid workload override {"allowAlternative":"true"}
+rejects invalid workload override {"monthlyRequests":0}
+rejects invalid workload override {"monthlyRequests":9007199254740992}
+rejects invalid workload override {"inputTokens":""}
+rejects invalid workload override {"inputTokens":"1e3"}
+rejects invalid workload override {"outputTokens":-1}
+rejects invalid workload override {"outputTokens":1.5}
+rejects invalid workload override {"inputTokens":0,"outputTokens":0}
+rejects invalid workload override {"inputTokens":1050000}
+rejects invalid workload override {"outputTokens":128001}
+rejects invalid workload override {"repeatedPrefix":0.01}
+rejects invalid workload override {"batchEligible":101}
+rejects invalid workload override {"repeatedPrefix":-1}
+rejects invalid workload override {"price":0}
+Together AI requires explicit consent even for an otherwise valid row
+accepts 1–20 unique IDs and rejects empty, duplicate or oversized collections
+~~~
+
+## Task 41 verification · 2026-12-20
+
+Local validation passed on the working tree based on a14b3c9. Both npm run lint and npx --no-install tsc --noEmit exited 0. npm test passed 356 of 356 tests in 29 files. npm run build generated all eight pages. Vitest and Next.js completed after retrying with worker spawning allowed. Git whitespace checks passed for the working tree and index.
+
+[GitHub Actions](https://github.com/omdasmeena/tokenwise/actions/runs/50527977519) passed for a14b3c9 (Task 39). Anonymous GETs returned 200 for the repository, raw README and production homepage with TokenWise content. All four raw PNG URLs and the MP4 returned 404 on main. The staged candidate has no CI run. No live integration tests were performed.
